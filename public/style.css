@@ -715,10 +715,10 @@ dialog p { margin: 10px 0; font-size: 13.5px; line-height: 1.5; }
   display: grid;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(680px 480px at 20% 10%, var(--bg-glow-1), transparent 62%),
-    radial-gradient(680px 480px at 85% 90%, var(--bg-glow-2), transparent 60%),
-    var(--bg);
+  background: linear-gradient(180deg, #fbfbfd 0%, #f1f1f4 100%);
+}
+@media (prefers-color-scheme: dark) {
+  .login-page { background: linear-gradient(180deg, #161618 0%, #000000 100%); }
 }
 .login-card {
   width: min(400px, 100%);
