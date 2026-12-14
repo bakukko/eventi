@@ -1,6 +1,6 @@
 /* Dashboard eventi non competitivi — design system moderno in stile Apple */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -50,54 +50,6 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12), 0 28px 70px rgba(0, 0, 0, 0.18);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
-    --bg-glow-1: rgba(228, 87, 46, 0.14);
-    --bg-glow-2: rgba(47, 111, 214, 0.12);
-    --ink: #f5f5f7;
-    --muted: #98989d;
-    --line: rgba(255, 255, 255, 0.14);
-    --line-soft: rgba(255, 255, 255, 0.08);
-    --line-strong: rgba(255, 255, 255, 0.20);
-    --card: #1c1c1e;
-    --card-glass: rgba(28, 28, 30, 0.72);
-    --sheet-bg: rgba(28, 28, 30, 0.86);
-    --sheet-solid: #1c1c1e;
-    --sheet-hd: rgba(28, 28, 30, 0.82);
-    --control: rgba(44, 44, 46, 0.9);
-    --control-hover: #3a3a3c;
-    --th-bg: rgba(28, 28, 30, 0.92);
-    --row-hover: rgba(255, 255, 255, 0.045);
-    --row-sel: rgba(228, 87, 46, 0.16);
-    --toast-bg: rgba(58, 58, 60, 0.9);
-    --toast-ink: #f5f5f7;
-
-    --acc: #ff6a3d;
-    --acc-ink: #ff8a63;
-    --acc-soft: rgba(255, 106, 61, 0.16);
-    --acc-ring: rgba(255, 106, 61, 0.36);
-    --green: #5bd68a;
-    --green-bg: rgba(46, 158, 91, 0.18);
-    --green-line: rgba(91, 214, 138, 0.28);
-    --amber: #ffd166;
-    --amber-bg: rgba(217, 154, 28, 0.20);
-    --amber-line: rgba(255, 209, 102, 0.30);
-    --red: #ff6961;
-    --red-bg: rgba(255, 105, 97, 0.16);
-    --red-line: rgba(255, 105, 97, 0.30);
-    --blue: #7fb2ff;
-    --blue-bg: rgba(47, 111, 214, 0.20);
-    --blue-line: rgba(127, 178, 255, 0.28);
-    --purple: #c4a2ff;
-    --purple-bg: rgba(107, 63, 196, 0.22);
-    --purple-line: rgba(196, 162, 255, 0.30);
-
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.45), 0 12px 30px rgba(0, 0, 0, 0.5);
-    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55), 0 28px 70px rgba(0, 0, 0, 0.7);
-  }
-}
 
 * { box-sizing: border-box; }
 
@@ -108,10 +60,7 @@ body {
   min-height: 100vh;
   font: 14px/1.5 var(--font);
   color: var(--ink);
-  background:
-    radial-gradient(900px 520px at 8% -10%, var(--bg-glow-1), transparent 60%),
-    radial-gradient(900px 520px at 100% 0%, var(--bg-glow-2), transparent 55%),
-    var(--bg);
+  background: linear-gradient(180deg, #fbfbfd 0%, #f2f2f5 100%);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -717,9 +666,6 @@ dialog p { margin: 10px 0; font-size: 13.5px; line-height: 1.5; }
   padding: 24px;
   background: linear-gradient(180deg, #fbfbfd 0%, #f1f1f4 100%);
 }
-@media (prefers-color-scheme: dark) {
-  .login-page { background: linear-gradient(180deg, #161618 0%, #000000 100%); }
-}
 .login-card {
   width: min(400px, 100%);
   padding: 32px 28px 26px;
@@ -835,7 +781,4 @@ dialog p { margin: 10px 0; font-size: 13.5px; line-height: 1.5; }
   }
   .tag { border-color: currentColor; }
   td.name:hover, .ico a:hover, a { text-decoration: underline; }
-}
-@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  :root { --line: rgba(255, 255, 255, 0.55); --line-soft: rgba(255, 255, 255, 0.35); --line-strong: rgba(255, 255, 255, 0.75); }
 }
