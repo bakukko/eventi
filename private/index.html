@@ -3,65 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Eventi non competitivi · Trattative</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <h1>Eventi non competitivi · podismo e ciclismo</h1>
-  <span class="sp"></span>
-  <button id="bImport" title="Importa il file JSON raccolto da running.life">Importa raccolta</button>
-  <button id="bRun">Aggiorna dati</button>
-  <button id="bCsv">Esporta CSV</button>
-  <button id="bLogout">Esci</button>
+<header class="appbar">
+  <div class="appbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3.5" y="5" width="17" height="15.5" rx="3.5"></rect>
+          <path d="M8 3v4M16 3v4M3.5 10h17"></path>
+          <path d="M8 14.2h3.2"></path>
+        </svg>
+      </span>
+      <div>
+        <h1>Eventi non competitivi</h1>
+        <div class="brand-sub">Podismo e ciclismo · dashboard trattative</div>
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <div class="actions">
+      <button class="btn" id="bImport" type="button" title="Importa il file JSON raccolto da running.life">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg>
+        Importa raccolta
+      </button>
+      <button class="btn" id="bRun" type="button" title="Aggiorna i dati dal server">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v5h-5"></path></svg>
+        Aggiorna dati
+      </button>
+      <button class="btn" id="bCsv" type="button" title="Esporta gli eventi filtrati in CSV">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"></path></svg>
+        Esporta CSV
+      </button>
+      <button class="btn icon-btn" id="bLogout" type="button" title="Esci" aria-label="Esci">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 17l5-5-5-5"></path><path d="M15 12H4"></path></svg>
+      </button>
+    </div>
+  </div>
 </header>
 
-<div class="kpis" id="kpis"></div>
+<main class="container">
+  <section class="kpis" id="kpis" aria-label="Indicatori"></section>
 
-<div class="filters">
-  <input type="search" id="fQ" placeholder="Cerca nome, comune, organizzatore, email">
-  <select id="fDisc"><option value="">Tutte le discipline</option><option value="podismo">Podismo</option><option value="ciclismo">Ciclismo</option></select>
-  <select id="fReg"><option value="">Tutte le regioni</option></select>
-  <select id="fMonth"><option value="">Tutti i mesi</option></select>
-  <select id="fEndu"><option value="">ENDU: tutti</option><option value="non su ENDU">Non su ENDU</option><option value="forse">Forse su ENDU</option><option value="su ENDU">Già su ENDU</option></select>
-  <select id="fStatus"><option value="">Tutti gli stati</option></select>
-  <select id="fCont"><option value="">Contatti: tutti</option><option value="any">Con email o telefono</option><option value="email">Con email</option><option value="none">Senza contatti</option></select>
-  <label class="mute"><input type="checkbox" id="fDue"> solo azioni scadute</label>
-  <label class="mute"><input type="checkbox" id="fExcl"> mostra esclusi</label>
-  <span class="count" id="count"></span>
-</div>
+  <section class="filters" aria-label="Filtri">
+    <div class="search-field">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input type="search" id="fQ" placeholder="Cerca nome, comune, organizzatore, email" aria-label="Cerca eventi">
+    </div>
+    <select id="fDisc" aria-label="Disciplina">
+      <option value="">Tutte le discipline</option>
+      <option value="podismo">Podismo</option>
+      <option value="ciclismo">Ciclismo</option>
+    </select>
+    <select id="fReg" aria-label="Regione"><option value="">Tutte le regioni</option></select>
+    <select id="fMonth" aria-label="Mese"><option value="">Tutti i mesi</option></select>
+    <select id="fEndu" aria-label="Stato ENDU">
+      <option value="">ENDU: tutti</option>
+      <option value="non su ENDU">Non su ENDU</option>
+      <option value="forse">Forse su ENDU</option>
+      <option value="su ENDU">Già su ENDU</option>
+    </select>
+    <select id="fStatus" aria-label="Stato trattativa"><option value="">Tutti gli stati</option></select>
+    <select id="fCont" aria-label="Contatti">
+      <option value="">Contatti: tutti</option>
+      <option value="any">Con email o telefono</option>
+      <option value="email">Con email</option>
+      <option value="none">Senza contatti</option>
+    </select>
+    <label class="chip"><input type="checkbox" id="fDue"> Azioni scadute</label>
+    <label class="chip"><input type="checkbox" id="fExcl"> Mostra esclusi</label>
+    <span class="count" id="count"></span>
+  </section>
 
-<div class="wrap">
-  <table>
-    <thead><tr>
-      <th data-s="date">Data edizione</th><th data-s="name">Evento</th><th data-s="city">Località</th><th>Tipo</th>
-      <th>Contatti</th><th>ENDU</th><th data-s="status">Stato</th><th data-s="next">Prossima azione</th>
-    </tr></thead>
-    <tbody id="tb"></tbody>
-  </table>
-</div>
+  <section class="table-card" aria-label="Elenco eventi">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-s="date" aria-sort="ascending">Data edizione</th>
+            <th data-s="name">Evento</th>
+            <th data-s="city">Località</th>
+            <th>Tipo</th>
+            <th>Contatti</th>
+            <th>ENDU</th>
+            <th data-s="status">Stato</th>
+            <th data-s="next">Prossima azione</th>
+          </tr>
+        </thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
 
-<aside id="panel"></aside>
-<div id="toast"></div>
+<div class="scrim" id="scrim"></div>
+<aside id="panel" aria-label="Dettaglio evento"></aside>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="dlgRun">
   <h3>Aggiorna dati</h3>
-  <p class="mute">Lo scraping gira sul server in background. Puoi chiudere questa finestra.</p>
-  <p>
-    <label><input type="checkbox" value="--fci" checked> Federciclismo (ciclismo non competitivo)</label><br>
-    <label><input type="checkbox" value="--fiasp" checked> Esclusione eventi FIASP</label><br>
-    <label><input type="checkbox" value="--endu" checked> Confronto con ENDU</label><br>
-    <label><input type="checkbox" value="--enrich" checked> Ricerca contatti sui siti</label>
-  </p>
+  <p class="mute">Lo scraping gira sul server in background. Puoi chiudere questa finestra e tornare alla dashboard.</p>
+  <div class="opts">
+    <label class="opt"><input type="checkbox" value="--fci" checked> Federciclismo (ciclismo non competitivo)</label>
+    <label class="opt"><input type="checkbox" value="--fiasp" checked> Esclusione eventi FIASP</label>
+    <label class="opt"><input type="checkbox" value="--endu" checked> Confronto con ENDU</label>
+    <label class="opt"><input type="checkbox" value="--enrich" checked> Ricerca contatti sui siti</label>
+  </div>
   <pre id="log"></pre>
-  <p><button class="pri" id="bGo">Avvia</button> <button id="bLog">Aggiorna log</button> <button id="bCloseRun">Chiudi</button></p>
+  <div class="dlg-actions">
+    <button class="btn" id="bCloseRun" type="button">Chiudi</button>
+    <button class="btn" id="bLog" type="button">Aggiorna log</button>
+    <button class="btn pri" id="bGo" type="button">Avvia</button>
+  </div>
 </dialog>
 
 <dialog id="dlgImport">
   <h3>Importa raccolta running.life</h3>
   <p class="mute">Seleziona il file <code>runninglife-*.json</code> scaricato con lo script del browser (vedi README). Dopo l'import partono in automatico esclusione FIASP, confronto ENDU e ricerca contatti.</p>
   <input type="file" id="fileImp" accept=".json">
-  <p><button class="pri" id="bDoImport">Importa</button> <button id="bCloseImp">Chiudi</button></p>
+  <div class="dlg-actions">
+    <button class="btn" id="bCloseImp" type="button">Chiudi</button>
+    <button class="btn pri" id="bDoImport" type="button">Importa</button>
+  </div>
 </dialog>
 
 <script src="/app.js"></script>

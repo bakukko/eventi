@@ -1,13 +1,39 @@
-
 const $ = s => document.querySelector(s);
-let META = null, ROWS = [], SORT = 'date', SEL = null;
+let META = null, ROWS = [], SORT = 'date', SEL = null, ACTIVE_KPI = null;
+
 const api = (u, o = {}) => fetch(u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'eventi', ...(o.headers || {}) } })
   .then(r => { if (r.status === 401) { location.href = '/login'; throw new Error('401'); } if (!r.ok) throw new Error(r.status); return r.json(); });
+
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtD = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 const today = () => new Date().toISOString().slice(0, 10);
-function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2200); }
-const enduTag = s => s === 'su ENDU' ? '<span class="tag t-si">già su ENDU</span>' : s === 'forse' ? '<span class="tag t-forse">forse</span>' : s === 'non su ENDU' ? '<span class="tag t-no">non su ENDU</span>' : '<span class="tag">da verificare</span>';
+
+const ICON = {
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M3.5 7.5 12 13l8.5-5.5"></path></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"></path></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>',
+};
+
+function toast(t) {
+  const e = $('#toast');
+  e.textContent = t;
+  e.classList.add('show');
+  clearTimeout(e._t);
+  e._t = setTimeout(() => e.classList.remove('show'), 2400);
+}
+
+const enduTag = s => s === 'su ENDU' ? '<span class="tag t-si">già su ENDU</span>'
+  : s === 'forse' ? '<span class="tag t-forse">forse</span>'
+  : s === 'non su ENDU' ? '<span class="tag t-no">non su ENDU</span>'
+  : '<span class="tag">da verificare</span>';
+
+function updateSortUI() {
+  document.querySelectorAll('thead th[data-s]').forEach(th => {
+    if (th.dataset.s === SORT) th.setAttribute('aria-sort', 'ascending');
+    else th.removeAttribute('aria-sort');
+  });
+}
 
 async function loadMeta() {
   META = await api('/api/meta');
@@ -15,15 +41,19 @@ async function loadMeta() {
   const cards = [['Eventi target', k.totale, {}], ['Non su ENDU', k.non_su_endu, { endu: 'non su ENDU' }], ['Forse su ENDU', k.forse, { endu: 'forse' }],
     ['Con contatti', k.con_contatti, { contacts: 'any' }], ['Lavorati', k.lavorati, {}], ['In trattativa', k.in_trattativa, { status: 'In trattativa' }],
     ['Acquisiti', k.acquisiti, { status: 'Acquisito' }], ['Azioni scadute', k.scaduti, { due: '1' }]];
-  $('#kpis').innerHTML = cards.map(([l, v], i) => `<div class="kpi" data-i="${i}"><b>${v ?? 0}</b><span>${l}</span></div>`).join('');
+  $('#kpis').innerHTML = cards.map(([l, v], i) => `<button class="kpi${ACTIVE_KPI === i ? ' active' : ''}" type="button" data-i="${i}"><b>${v ?? 0}</b><span>${l}</span></button>`).join('');
   $('#kpis').querySelectorAll('.kpi').forEach(el => el.onclick = () => {
+    ACTIVE_KPI = +el.dataset.i;
+    $('#kpis').querySelectorAll('.kpi').forEach(x => x.classList.toggle('active', x === el));
     const f = cards[el.dataset.i][2];
-    $('#fEndu').value = f.endu || ''; $('#fCont').value = f.contacts || ''; $('#fStatus').value = f.status || ''; $('#fDue').checked = !!f.due; load();
+    $('#fEndu').value = f.endu || ''; $('#fCont').value = f.contacts || ''; $('#fStatus').value = f.status || ''; $('#fDue').checked = !!f.due;
+    load();
   });
-  if (!$('#fStatus').options.length || $('#fStatus').options.length < 2) {
-    $('#fStatus').innerHTML += META.statuses.map(s => `<option>${s}</option>`).join('');
+  if (!META._selectsReady) {
+    $('#fStatus').innerHTML += META.statuses.map(s => `<option>${esc(s)}</option>`).join('');
     $('#fReg').innerHTML += META.regions.map(r => `<option value="${esc(r.region)}">${esc(r.region)} (${r.n})</option>`).join('');
     $('#fMonth').innerHTML += ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'].map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
+    META._selectsReady = true;
   }
 }
 
@@ -39,17 +69,22 @@ function params() {
 async function load() {
   const { total, rows } = await api('/api/events?' + params());
   ROWS = rows;
-  $('#count').textContent = `${total} eventi`;
+  $('#count').textContent = `${total} event${total === 1 ? 'o' : 'i'}`;
+  updateSortUI();
   const t = today();
+  if (!rows.length) {
+    $('#tb').innerHTML = '<tr><td class="empty" colspan="8">Nessun evento corrisponde ai filtri selezionati.</td></tr>';
+    return;
+  }
   $('#tb').innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === SEL ? 'sel' : ''}">
-    <td>${fmtD(r.date_2026 || r.date)}${r.date_2026 && r.date !== r.date_2026 ? `<br><small>prossima: ${fmtD(r.date)}</small>` : ''}</td>
+    <td><div class="date-main">${fmtD(r.date_2026 || r.date)}</div>${r.date_2026 && r.date !== r.date_2026 ? `<small class="date-next">prossima: ${fmtD(r.date)}</small>` : ''}</td>
     <td class="name">${esc(r.name)}${r.organizer ? `<br><small>${esc(r.organizer)}</small>` : ''}${r.excluded ? `<br><small>escluso: ${esc(r.excluded_reason)}</small>` : ''}</td>
     <td>${esc(r.city)}${r.province ? ` (${esc(r.province)})` : ''}<br><small>${esc(r.region)}</small></td>
     <td><span class="tag ${r.discipline === 'ciclismo' ? 't-cic' : 't-pod'}">${esc(r.discipline)}</span><br><small>${esc(r.type)}</small></td>
-    <td class="ico">${r.email ? `<a href="mailto:${esc(r.email.split(',')[0])}" title="${esc(r.email)}">✉️</a>` : ''}${r.phone ? `<a href="tel:${esc(r.phone.split(',')[0])}" title="${esc(r.phone)}">📞</a>` : ''}${r.website ? `<a href="${esc(r.website)}" target="_blank" title="${esc(r.website)}">🌐</a>` : ''}${r.facebook ? `<a href="${esc(r.facebook)}" target="_blank" title="Facebook">ⓕ</a>` : ''}</td>
-    <td>${r.endu_url && r.endu_status !== 'non su ENDU' ? `<a href="${esc(r.endu_url)}" target="_blank">${enduTag(r.endu_status)}</a>` : enduTag(r.endu_status)}</td>
-    <td><select data-f="status">${META.statuses.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
-    <td>${r.next_action_date ? `<span class="${r.next_action_date <= t ? 'due' : ''}">${fmtD(r.next_action_date)}</span><br>` : ''}<small>${esc(r.next_action)}</small></td>
+    <td class="ico">${r.email ? `<a href="mailto:${esc(r.email.split(',')[0])}" title="${esc(r.email)}" aria-label="Email: ${esc(r.email)}">${ICON.mail}</a>` : ''}${r.phone ? `<a href="tel:${esc(r.phone.split(',')[0])}" title="${esc(r.phone)}" aria-label="Telefono: ${esc(r.phone)}">${ICON.phone}</a>` : ''}${r.website ? `<a href="${esc(r.website)}" target="_blank" rel="noopener" title="${esc(r.website)}" aria-label="Sito web">${ICON.globe}</a>` : ''}${r.facebook ? `<a href="${esc(r.facebook)}" target="_blank" rel="noopener" title="Facebook" aria-label="Facebook">f</a>` : ''}</td>
+    <td>${r.endu_url && r.endu_status !== 'non su ENDU' ? `<a href="${esc(r.endu_url)}" target="_blank" rel="noopener">${enduTag(r.endu_status)}</a>` : enduTag(r.endu_status)}</td>
+    <td><select data-f="status" aria-label="Stato trattativa">${META.statuses.map(s => `<option ${s === r.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
+    <td>${r.next_action_date ? `<span class="${r.next_action_date <= t ? 'due' : 'date-main'}">${fmtD(r.next_action_date)}</span><br>` : ''}<small>${esc(r.next_action)}</small></td>
   </tr>`).join('');
 }
 
@@ -64,48 +99,62 @@ document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { SORT 
 let deb; ['#fQ'].forEach(s => $(s).addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(load, 250); }));
 ['#fDisc', '#fReg', '#fMonth', '#fEndu', '#fStatus', '#fCont', '#fDue', '#fExcl'].forEach(s => $(s).addEventListener('change', load));
 
+function closePanel() {
+  $('#panel').classList.remove('open');
+  $('#scrim').classList.remove('show');
+  document.querySelectorAll('tr.sel').forEach(r => r.classList.remove('sel'));
+  SEL = null;
+}
+$('#scrim').addEventListener('click', closePanel);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('open')) closePanel(); });
+
 async function openPanel(id) {
-  SEL = id; document.querySelectorAll('tr.sel').forEach(r => r.classList.remove('sel'));
+  SEL = id;
+  document.querySelectorAll('tr.sel').forEach(r => r.classList.remove('sel'));
   document.querySelector(`tr[data-id="${id}"]`)?.classList.add('sel');
   const ev = await api('/api/events/' + id);
   const f = (k, l, type = 'text') => `<label>${l}<input data-k="${k}" type="${type}" value="${esc(ev[k])}"></label>`;
   $('#panel').innerHTML = `
-    <div class="hd"><h2>${esc(ev.name)}<br><small class="mute">${fmtD(ev.date_2026 || ev.date)} · ${esc(ev.city)} ${ev.province ? '(' + esc(ev.province) + ')' : ''} · ${esc(ev.region)}</small></h2><button id="bClose">✕</button></div>
+    <div class="hd">
+      <h2>${esc(ev.name)}<small class="mute">${fmtD(ev.date_2026 || ev.date)} · ${esc(ev.city)} ${ev.province ? '(' + esc(ev.province) + ')' : ''} · ${esc(ev.region)}</small></h2>
+      <button class="btn icon-btn" id="bClose" type="button" aria-label="Chiudi pannello" title="Chiudi">${ICON.close}</button>
+    </div>
     <section><h3>Trattativa</h3>
       <div class="grid2">
-        <label>Stato<select data-k="status">${META.statuses.map(s => `<option ${s === ev.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-        <label>Priorità<select data-k="priority">${['', 'Alta', 'Media', 'Bassa'].map(s => `<option ${s === (ev.priority || '') ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>Stato<select data-k="status">${META.statuses.map(s => `<option ${s === ev.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+        <label>Priorità<select data-k="priority">${['', 'Alta', 'Media', 'Bassa'].map(s => `<option value="${esc(s)}" ${s === (ev.priority || '') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
         ${f('next_action', 'Prossima azione')}${f('next_action_date', 'Entro il', 'date')}
       </div>
-      <div class="full">Note<textarea data-k="notes" rows="3">${esc(ev.notes)}</textarea></div>
+      <div class="full"><label>Note<textarea data-k="notes" rows="3">${esc(ev.notes)}</textarea></label></div>
     </section>
     <section><h3>Registra contatto</h3>
       <div class="grid2">
         <label>Data<input id="aDate" type="date" value="${today()}"></label>
         <label>Canale<select id="aCh"><option>Email</option><option>Telefono</option><option>WhatsApp</option><option>Videocall</option><option>Facebook</option><option>Di persona</option><option>Altro</option></select></label>
         <label>Esito<select id="aOut"><option>Inviato</option><option>Nessuna risposta</option><option>Risposto</option><option>Richiamare</option><option>Interessato</option><option>Non interessato</option><option>Accordo</option></select></label>
-        <label>Nuovo stato<select id="aSt"><option value="">(invariato)</option>${META.statuses.map(s => `<option>${s}</option>`).join('')}</select></label>
+        <label>Nuovo stato<select id="aSt"><option value="">(invariato)</option>${META.statuses.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>
       </div>
       <div class="full"><textarea id="aNote" rows="2" placeholder="Cosa vi siete detti"></textarea></div>
-      <p><button class="pri" id="bAct">Aggiungi al registro</button></p>
-      ${ev.activities.map(a => `<div class="act"><b>${fmtD(a.date)} · ${esc(a.channel)} · ${esc(a.outcome)}</b> <a href="#" data-del="${a.id}" class="mute">elimina</a><br>${esc(a.note)}</div>`).join('') || '<p class="mute">Nessun contatto registrato.</p>'}
+      <p><button class="btn pri" id="bAct" type="button">Aggiungi al registro</button></p>
+      ${ev.activities.map(a => `<div class="act"><b>${fmtD(a.date)} · ${esc(a.channel)} · ${esc(a.outcome)}</b><a href="#" data-del="${a.id}" class="mute">elimina</a><br>${esc(a.note)}</div>`).join('') || '<p class="mute">Nessun contatto registrato.</p>'}
     </section>
     <section><h3>Contatti</h3>
       <div class="grid2">${f('organizer', 'Organizzatore')}${f('email', 'Email')}${f('phone', 'Telefono')}${f('website', 'Sito')}${f('facebook', 'Facebook')}</div>
       <p class="mute">Fonte contatti: ${esc(ev.contacts_source) || '—'}</p>
     </section>
     <section><h3>ENDU</h3>
-      <div class="grid2"><label>Stato su ENDU<select data-k="endu_status">${['da verificare', 'non su ENDU', 'forse', 'su ENDU'].map(s => `<option ${s === ev.endu_status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
-      <p>${ev.endu_name ? `Corrispondenza trovata: <a href="${esc(ev.endu_url)}" target="_blank">${esc(ev.endu_name)}</a> (punteggio ${ev.endu_score})` : '<span class="mute">Nessuna corrispondenza su ENDU.</span>'}</p>
+      <div class="grid2"><label>Stato su ENDU<select data-k="endu_status">${['da verificare', 'non su ENDU', 'forse', 'su ENDU'].map(s => `<option ${s === ev.endu_status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
+      <p>${ev.endu_name ? `Corrispondenza trovata: <a href="${esc(ev.endu_url)}" target="_blank" rel="noopener">${esc(ev.endu_name)}</a> (punteggio ${ev.endu_score})` : '<span class="mute">Nessuna corrispondenza su ENDU.</span>'}</p>
     </section>
     <section><h3>Evento</h3>
       <p>${esc(ev.discipline)} · ${esc(ev.type)} ${ev.distances ? '· ' + esc(ev.distances) : ''}</p>
       <p class="mute">${esc(ev.description)}</p>
-      <p class="links">${ev.source_url ? `<a href="${esc(ev.source_url)}" target="_blank">Scheda su ${esc(ev.source)}</a>` : ''}${ev.website ? `<a href="${esc(ev.website)}" target="_blank">Sito evento</a>` : ''}</p>
-      <label class="mute"><input type="checkbox" data-k="excluded" ${ev.excluded ? 'checked' : ''}> escludi dalla lista ${ev.excluded_reason ? '(' + esc(ev.excluded_reason) + ')' : ''}</label>
+      <p class="links">${ev.source_url ? `<a href="${esc(ev.source_url)}" target="_blank" rel="noopener">Scheda su ${esc(ev.source)}</a>` : ''}${ev.website ? `<a href="${esc(ev.website)}" target="_blank" rel="noopener">Sito evento</a>` : ''}</p>
+      <label class="chip"><input type="checkbox" data-k="excluded" ${ev.excluded ? 'checked' : ''}> Escludi dalla lista ${ev.excluded_reason ? '(' + esc(ev.excluded_reason) + ')' : ''}</label>
     </section>`;
   $('#panel').classList.add('open');
-  $('#bClose').onclick = () => { $('#panel').classList.remove('open'); SEL = null; };
+  $('#scrim').classList.add('show');
+  $('#bClose').onclick = closePanel;
   $('#panel').querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', async () => {
     const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value;
     const body = { [el.dataset.k]: v };

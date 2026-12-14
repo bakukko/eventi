@@ -4,19 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Accesso · Eventi non competitivi</title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<form class="login" id="f" autocomplete="on">
+<body class="login-page">
+<main class="login-card">
+  <div class="brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3.5"></rect>
+      <path d="M8 3v4M16 3v4M3.5 10h17"></path>
+      <path d="M8 14.2h3.2"></path>
+    </svg>
+  </div>
   <h1>Eventi non competitivi</h1>
-  <div class="mute">Area riservata</div>
-  <label>Utente<input name="username" autocomplete="username" required autofocus></label>
-  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-  <label>Codice 2FA (app Authenticator)<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-  <button class="pri" type="submit">Entra</button>
-  <div class="err" id="err"></div>
-</form>
+  <p class="sub">Area riservata · accedi per continuare</p>
+
+  <form id="f" autocomplete="on" novalidate>
+    <label>Utente
+      <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <label>Codice 2FA (app Authenticator)
+      <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+    </label>
+    <button class="btn pri" type="submit">Entra</button>
+    <div class="err" id="err" role="alert" aria-live="polite"></div>
+  </form>
+</main>
 <script src="/login.js"></script>
 </body>
 </html>
