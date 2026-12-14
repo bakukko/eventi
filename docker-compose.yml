@@ -1,0 +1,25 @@
+services:
+  eventi:
+    build: .
+    container_name: eventi-dashboard
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      TRUST_PROXY: "1"
+    ports:
+      - "127.0.0.1:3021:3020"     # raggiungibile solo da Nginx sullo stesso server (3020 occupata da controlroom)
+    volumes:
+      - ./data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

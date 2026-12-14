@@ -1,0 +1,13 @@
+# /etc/systemd/system/eventi-authlog.service
+[Unit]
+Description=Log dei login falliti della dashboard eventi (per fail2ban)
+After=docker.service
+Requires=docker.service
+
+[Service]
+ExecStart=/bin/sh -c "docker logs -f --since 1m eventi-dashboard 2>&1 | grep --line-buffered '\\[auth\\]' >> /var/log/eventi-auth.log"
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

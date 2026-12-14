@@ -1,0 +1,20 @@
+{
+  "name": "scraping-eventi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scraping eventi non competitivi (podismo e ciclismo), confronto con ENDU e dashboard trattative",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "scrape": "node --no-warnings scrape.js --all",
+    "scrape:fci": "node --no-warnings scrape.js --fci",
+    "scrape:endu": "node --no-warnings scrape.js --endu",
+    "scrape:enrich": "node --no-warnings scrape.js --enrich"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2"
+  }
+}

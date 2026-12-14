@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Accesso · Eventi non competitivi</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<form class="login" id="f" autocomplete="on">
+  <h1>Eventi non competitivi</h1>
+  <div class="mute">Area riservata</div>
+  <label>Utente<input name="username" autocomplete="username" required autofocus></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <label>Codice 2FA (app Authenticator)<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+  <button class="pri" type="submit">Entra</button>
+  <div class="err" id="err"></div>
+</form>
+<script src="/login.js"></script>
+</body>
+</html>

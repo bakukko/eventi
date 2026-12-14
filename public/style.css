@@ -1,0 +1,58 @@
+
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#6b7383; --line:#e3e6eb; --acc:#e4572e; --ok:#2e9e5b; --warn:#d99a1c; --info:#2f6fd6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#1d2330; color:#fff; padding:14px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:650; }
+  header .sp { flex:1; }
+  header button { background:#2c3446; color:#fff; border:1px solid #3a4459; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; padding:14px 20px 4px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; }
+  .kpi b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .kpi span { color:var(--mute); font-size:12px; }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; padding:10px 20px; align-items:center; }
+  input, select, textarea, button { font:inherit; border:1px solid var(--line); border-radius:7px; padding:6px 9px; background:#fff; color:var(--ink); }
+  button { cursor:pointer; }
+  button.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .filters input[type=search] { min-width:240px; }
+  .count { color:var(--mute); margin-left:auto; }
+  .wrap { padding:0 20px 30px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { padding:7px 9px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:#fafbfc; font-size:12px; color:var(--mute); font-weight:600; cursor:pointer; position:sticky; top:0; }
+  tr:hover td { background:#fbfaf8; }
+  tr.sel td { background:#fff4ef; }
+  td.name { font-weight:560; cursor:pointer; }
+  td small, .mute { color:var(--mute); }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px; border:1px solid var(--line); white-space:nowrap; }
+  .t-si { background:#e8f6ee; color:var(--ok); border-color:#bfe5cd; }
+  .t-forse { background:#fff6e3; color:#9a6a00; border-color:#f1dca8; }
+  .t-no { background:#fdecea; color:#b3261e; border-color:#f3c4c0; }
+  .t-pod { background:#eef3fd; color:var(--info); border-color:#cbdaf7; }
+  .t-cic { background:#f3eefc; color:#6b3fc4; border-color:#dccff5; }
+  td select { padding:3px 5px; font-size:12px; }
+  .ico a { text-decoration:none; margin-right:4px; }
+  .due { color:#b3261e; font-weight:600; }
+  aside { position:fixed; top:0; right:0; width:min(560px,100%); height:100vh; background:#fff; border-left:1px solid var(--line); box-shadow:-8px 0 30px rgba(0,0,0,.08); transform:translateX(105%); transition:transform .2s; overflow:auto; z-index:10; }
+  aside.open { transform:none; }
+  aside .hd { padding:16px 18px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:flex-start; position:sticky; top:0; background:#fff; }
+  aside .hd h2 { margin:0; font-size:17px; flex:1; }
+  aside section { padding:12px 18px; border-bottom:1px solid var(--line); }
+  aside h3 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid2 label, .full { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--mute); }
+  .grid2 input, .grid2 select, .full textarea, .full input { color:var(--ink); font-size:13px; }
+  .full { margin-top:8px; }
+  .act { border-left:3px solid var(--line); padding:4px 10px; margin:8px 0; }
+  .act b { font-size:12px; }
+  .links a { margin-right:12px; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:8px 14px; border-radius:8px; display:none; z-index:20; }
+  pre#log { background:#111; color:#cfe; padding:10px; max-height:260px; overflow:auto; font-size:12px; border-radius:8px; }
+  dialog { border:1px solid var(--line); border-radius:12px; width:min(640px,95vw); }
+
+  .login { max-width:360px; margin:12vh auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:26px; }
+  .login h1 { font-size:18px; margin:0 0 4px; }
+  .login label { display:flex; flex-direction:column; gap:4px; margin-top:12px; font-size:12px; color:var(--mute); }
+  .login input { font-size:15px; }
+  .login button { width:100%; margin-top:18px; padding:9px; }
+  .err { color:#b3261e; min-height:20px; margin-top:10px; font-size:13px; }

@@ -1,0 +1,143 @@
+
+const $ = s => document.querySelector(s);
+let META = null, ROWS = [], SORT = 'date', SEL = null;
+const api = (u, o = {}) => fetch(u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'eventi', ...(o.headers || {}) } })
+  .then(r => { if (r.status === 401) { location.href = '/login'; throw new Error('401'); } if (!r.ok) throw new Error(r.status); return r.json(); });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtD = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const today = () => new Date().toISOString().slice(0, 10);
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2200); }
+const enduTag = s => s === 'su ENDU' ? '<span class="tag t-si">già su ENDU</span>' : s === 'forse' ? '<span class="tag t-forse">forse</span>' : s === 'non su ENDU' ? '<span class="tag t-no">non su ENDU</span>' : '<span class="tag">da verificare</span>';
+
+async function loadMeta() {
+  META = await api('/api/meta');
+  const k = META.kpi;
+  const cards = [['Eventi target', k.totale, {}], ['Non su ENDU', k.non_su_endu, { endu: 'non su ENDU' }], ['Forse su ENDU', k.forse, { endu: 'forse' }],
+    ['Con contatti', k.con_contatti, { contacts: 'any' }], ['Lavorati', k.lavorati, {}], ['In trattativa', k.in_trattativa, { status: 'In trattativa' }],
+    ['Acquisiti', k.acquisiti, { status: 'Acquisito' }], ['Azioni scadute', k.scaduti, { due: '1' }]];
+  $('#kpis').innerHTML = cards.map(([l, v], i) => `<div class="kpi" data-i="${i}"><b>${v ?? 0}</b><span>${l}</span></div>`).join('');
+  $('#kpis').querySelectorAll('.kpi').forEach(el => el.onclick = () => {
+    const f = cards[el.dataset.i][2];
+    $('#fEndu').value = f.endu || ''; $('#fCont').value = f.contacts || ''; $('#fStatus').value = f.status || ''; $('#fDue').checked = !!f.due; load();
+  });
+  if (!$('#fStatus').options.length || $('#fStatus').options.length < 2) {
+    $('#fStatus').innerHTML += META.statuses.map(s => `<option>${s}</option>`).join('');
+    $('#fReg').innerHTML += META.regions.map(r => `<option value="${esc(r.region)}">${esc(r.region)} (${r.n})</option>`).join('');
+    $('#fMonth').innerHTML += ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'].map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
+  }
+}
+
+function params() {
+  const p = new URLSearchParams({ q: $('#fQ').value, discipline: $('#fDisc').value, region: $('#fReg').value, month: $('#fMonth').value,
+    endu: $('#fEndu').value, status: $('#fStatus').value, contacts: $('#fCont').value, sort: SORT });
+  if ($('#fDue').checked) p.set('due', '1');
+  if ($('#fExcl').checked) p.set('excluded', '1');
+  for (const [k, v] of [...p]) if (!v) p.delete(k);
+  return p;
+}
+
+async function load() {
+  const { total, rows } = await api('/api/events?' + params());
+  ROWS = rows;
+  $('#count').textContent = `${total} eventi`;
+  const t = today();
+  $('#tb').innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === SEL ? 'sel' : ''}">
+    <td>${fmtD(r.date_2026 || r.date)}${r.date_2026 && r.date !== r.date_2026 ? `<br><small>prossima: ${fmtD(r.date)}</small>` : ''}</td>
+    <td class="name">${esc(r.name)}${r.organizer ? `<br><small>${esc(r.organizer)}</small>` : ''}${r.excluded ? `<br><small>escluso: ${esc(r.excluded_reason)}</small>` : ''}</td>
+    <td>${esc(r.city)}${r.province ? ` (${esc(r.province)})` : ''}<br><small>${esc(r.region)}</small></td>
+    <td><span class="tag ${r.discipline === 'ciclismo' ? 't-cic' : 't-pod'}">${esc(r.discipline)}</span><br><small>${esc(r.type)}</small></td>
+    <td class="ico">${r.email ? `<a href="mailto:${esc(r.email.split(',')[0])}" title="${esc(r.email)}">✉️</a>` : ''}${r.phone ? `<a href="tel:${esc(r.phone.split(',')[0])}" title="${esc(r.phone)}">📞</a>` : ''}${r.website ? `<a href="${esc(r.website)}" target="_blank" title="${esc(r.website)}">🌐</a>` : ''}${r.facebook ? `<a href="${esc(r.facebook)}" target="_blank" title="Facebook">ⓕ</a>` : ''}</td>
+    <td>${r.endu_url && r.endu_status !== 'non su ENDU' ? `<a href="${esc(r.endu_url)}" target="_blank">${enduTag(r.endu_status)}</a>` : enduTag(r.endu_status)}</td>
+    <td><select data-f="status">${META.statuses.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+    <td>${r.next_action_date ? `<span class="${r.next_action_date <= t ? 'due' : ''}">${fmtD(r.next_action_date)}</span><br>` : ''}<small>${esc(r.next_action)}</small></td>
+  </tr>`).join('');
+}
+
+$('#tb').addEventListener('change', async e => {
+  if (e.target.dataset.f !== 'status') return;
+  const id = e.target.closest('tr').dataset.id;
+  await api('/api/events/' + id, { method: 'PATCH', body: JSON.stringify({ status: e.target.value }) });
+  toast('Stato aggiornato'); loadMeta();
+});
+$('#tb').addEventListener('click', e => { const td = e.target.closest('td.name'); if (td) openPanel(+td.parentElement.dataset.id); });
+document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { SORT = th.dataset.s; load(); });
+let deb; ['#fQ'].forEach(s => $(s).addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(load, 250); }));
+['#fDisc', '#fReg', '#fMonth', '#fEndu', '#fStatus', '#fCont', '#fDue', '#fExcl'].forEach(s => $(s).addEventListener('change', load));
+
+async function openPanel(id) {
+  SEL = id; document.querySelectorAll('tr.sel').forEach(r => r.classList.remove('sel'));
+  document.querySelector(`tr[data-id="${id}"]`)?.classList.add('sel');
+  const ev = await api('/api/events/' + id);
+  const f = (k, l, type = 'text') => `<label>${l}<input data-k="${k}" type="${type}" value="${esc(ev[k])}"></label>`;
+  $('#panel').innerHTML = `
+    <div class="hd"><h2>${esc(ev.name)}<br><small class="mute">${fmtD(ev.date_2026 || ev.date)} · ${esc(ev.city)} ${ev.province ? '(' + esc(ev.province) + ')' : ''} · ${esc(ev.region)}</small></h2><button id="bClose">✕</button></div>
+    <section><h3>Trattativa</h3>
+      <div class="grid2">
+        <label>Stato<select data-k="status">${META.statuses.map(s => `<option ${s === ev.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>Priorità<select data-k="priority">${['', 'Alta', 'Media', 'Bassa'].map(s => `<option ${s === (ev.priority || '') ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        ${f('next_action', 'Prossima azione')}${f('next_action_date', 'Entro il', 'date')}
+      </div>
+      <div class="full">Note<textarea data-k="notes" rows="3">${esc(ev.notes)}</textarea></div>
+    </section>
+    <section><h3>Registra contatto</h3>
+      <div class="grid2">
+        <label>Data<input id="aDate" type="date" value="${today()}"></label>
+        <label>Canale<select id="aCh"><option>Email</option><option>Telefono</option><option>WhatsApp</option><option>Videocall</option><option>Facebook</option><option>Di persona</option><option>Altro</option></select></label>
+        <label>Esito<select id="aOut"><option>Inviato</option><option>Nessuna risposta</option><option>Risposto</option><option>Richiamare</option><option>Interessato</option><option>Non interessato</option><option>Accordo</option></select></label>
+        <label>Nuovo stato<select id="aSt"><option value="">(invariato)</option>${META.statuses.map(s => `<option>${s}</option>`).join('')}</select></label>
+      </div>
+      <div class="full"><textarea id="aNote" rows="2" placeholder="Cosa vi siete detti"></textarea></div>
+      <p><button class="pri" id="bAct">Aggiungi al registro</button></p>
+      ${ev.activities.map(a => `<div class="act"><b>${fmtD(a.date)} · ${esc(a.channel)} · ${esc(a.outcome)}</b> <a href="#" data-del="${a.id}" class="mute">elimina</a><br>${esc(a.note)}</div>`).join('') || '<p class="mute">Nessun contatto registrato.</p>'}
+    </section>
+    <section><h3>Contatti</h3>
+      <div class="grid2">${f('organizer', 'Organizzatore')}${f('email', 'Email')}${f('phone', 'Telefono')}${f('website', 'Sito')}${f('facebook', 'Facebook')}</div>
+      <p class="mute">Fonte contatti: ${esc(ev.contacts_source) || '—'}</p>
+    </section>
+    <section><h3>ENDU</h3>
+      <div class="grid2"><label>Stato su ENDU<select data-k="endu_status">${['da verificare', 'non su ENDU', 'forse', 'su ENDU'].map(s => `<option ${s === ev.endu_status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+      <p>${ev.endu_name ? `Corrispondenza trovata: <a href="${esc(ev.endu_url)}" target="_blank">${esc(ev.endu_name)}</a> (punteggio ${ev.endu_score})` : '<span class="mute">Nessuna corrispondenza su ENDU.</span>'}</p>
+    </section>
+    <section><h3>Evento</h3>
+      <p>${esc(ev.discipline)} · ${esc(ev.type)} ${ev.distances ? '· ' + esc(ev.distances) : ''}</p>
+      <p class="mute">${esc(ev.description)}</p>
+      <p class="links">${ev.source_url ? `<a href="${esc(ev.source_url)}" target="_blank">Scheda su ${esc(ev.source)}</a>` : ''}${ev.website ? `<a href="${esc(ev.website)}" target="_blank">Sito evento</a>` : ''}</p>
+      <label class="mute"><input type="checkbox" data-k="excluded" ${ev.excluded ? 'checked' : ''}> escludi dalla lista ${ev.excluded_reason ? '(' + esc(ev.excluded_reason) + ')' : ''}</label>
+    </section>`;
+  $('#panel').classList.add('open');
+  $('#bClose').onclick = () => { $('#panel').classList.remove('open'); SEL = null; };
+  $('#panel').querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', async () => {
+    const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value;
+    const body = { [el.dataset.k]: v };
+    if (el.dataset.k === 'excluded' && v) body.excluded_reason = 'Escluso a mano';
+    await api('/api/events/' + id, { method: 'PATCH', body: JSON.stringify(body) });
+    toast('Salvato'); load(); loadMeta();
+  }));
+  $('#bAct').onclick = async () => {
+    await api(`/api/events/${id}/activities`, { method: 'POST', body: JSON.stringify({ date: $('#aDate').value, channel: $('#aCh').value, outcome: $('#aOut').value, note: $('#aNote').value, status: $('#aSt').value || undefined }) });
+    toast('Contatto registrato'); openPanel(id); load(); loadMeta();
+  };
+  $('#panel').querySelectorAll('[data-del]').forEach(a => a.onclick = async e => { e.preventDefault(); await api('/api/activities/' + a.dataset.del, { method: 'DELETE' }); openPanel(id); });
+}
+
+$('#bCsv').onclick = () => location.href = '/api/export.csv?' + params();
+$('#bRun').onclick = () => { dlgRun.showModal(); refreshLog(); };
+$('#bLog').onclick = () => refreshLog();
+async function refreshLog() { $('#log').textContent = await fetch('/api/run/log', { headers: { 'X-Requested-With': 'eventi' } }).then(r => r.text()) || '(nessun log)'; }
+$('#bGo').onclick = async () => {
+  const steps = [...dlgRun.querySelectorAll('input:checked')].map(i => i.value);
+  const r = await api('/api/run', { method: 'POST', body: JSON.stringify({ steps }) });
+  toast(r.started ? 'Aggiornamento avviato' : 'Un aggiornamento è già in corso'); setTimeout(refreshLog, 1500);
+};
+$('#bImport').onclick = () => dlgImport.showModal();
+$('#bDoImport').onclick = async () => {
+  const f = $('#fileImp').files[0]; if (!f) return;
+  const r = await api('/api/import', { method: 'POST', body: await f.text() });
+  dlgImport.close(); toast(r.started ? 'Import avviato: i dati compariranno tra qualche minuto' : 'Un aggiornamento è già in corso');
+};
+
+loadMeta().then(load);
+
+$('#bCloseRun').onclick = () => dlgRun.close();
+$('#bCloseImp').onclick = () => dlgImport.close();
+$('#bLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/login'; };

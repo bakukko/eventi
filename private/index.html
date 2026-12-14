@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eventi non competitivi · Trattative</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Eventi non competitivi · podismo e ciclismo</h1>
+  <span class="sp"></span>
+  <button id="bImport" title="Importa il file JSON raccolto da running.life">Importa raccolta</button>
+  <button id="bRun">Aggiorna dati</button>
+  <button id="bCsv">Esporta CSV</button>
+  <button id="bLogout">Esci</button>
+</header>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="filters">
+  <input type="search" id="fQ" placeholder="Cerca nome, comune, organizzatore, email">
+  <select id="fDisc"><option value="">Tutte le discipline</option><option value="podismo">Podismo</option><option value="ciclismo">Ciclismo</option></select>
+  <select id="fReg"><option value="">Tutte le regioni</option></select>
+  <select id="fMonth"><option value="">Tutti i mesi</option></select>
+  <select id="fEndu"><option value="">ENDU: tutti</option><option value="non su ENDU">Non su ENDU</option><option value="forse">Forse su ENDU</option><option value="su ENDU">Già su ENDU</option></select>
+  <select id="fStatus"><option value="">Tutti gli stati</option></select>
+  <select id="fCont"><option value="">Contatti: tutti</option><option value="any">Con email o telefono</option><option value="email">Con email</option><option value="none">Senza contatti</option></select>
+  <label class="mute"><input type="checkbox" id="fDue"> solo azioni scadute</label>
+  <label class="mute"><input type="checkbox" id="fExcl"> mostra esclusi</label>
+  <span class="count" id="count"></span>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead><tr>
+      <th data-s="date">Data edizione</th><th data-s="name">Evento</th><th data-s="city">Località</th><th>Tipo</th>
+      <th>Contatti</th><th>ENDU</th><th data-s="status">Stato</th><th data-s="next">Prossima azione</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+</div>
+
+<aside id="panel"></aside>
+<div id="toast"></div>
+
+<dialog id="dlgRun">
+  <h3>Aggiorna dati</h3>
+  <p class="mute">Lo scraping gira sul server in background. Puoi chiudere questa finestra.</p>
+  <p>
+    <label><input type="checkbox" value="--fci" checked> Federciclismo (ciclismo non competitivo)</label><br>
+    <label><input type="checkbox" value="--fiasp" checked> Esclusione eventi FIASP</label><br>
+    <label><input type="checkbox" value="--endu" checked> Confronto con ENDU</label><br>
+    <label><input type="checkbox" value="--enrich" checked> Ricerca contatti sui siti</label>
+  </p>
+  <pre id="log"></pre>
+  <p><button class="pri" id="bGo">Avvia</button> <button id="bLog">Aggiorna log</button> <button id="bCloseRun">Chiudi</button></p>
+</dialog>
+
+<dialog id="dlgImport">
+  <h3>Importa raccolta running.life</h3>
+  <p class="mute">Seleziona il file <code>runninglife-*.json</code> scaricato con lo script del browser (vedi README). Dopo l'import partono in automatico esclusione FIASP, confronto ENDU e ricerca contatti.</p>
+  <input type="file" id="fileImp" accept=".json">
+  <p><button class="pri" id="bDoImport">Importa</button> <button id="bCloseImp">Chiudi</button></p>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# crontab dell'utente che gestisce docker (crontab -e)
+# aggiornamento settimanale: lunedì 6:10
+10 6 * * 1 docker exec eventi-dashboard node --no-warnings scrape.js --all >> /opt/eventi/data/cron.log 2>&1
+# backup giornaliero del database alle 3:40 (tiene 30 giorni)
+40 3 * * * docker exec eventi-dashboard node --no-warnings admin.js backup >> /opt/eventi/data/cron.log 2>&1
