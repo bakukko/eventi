@@ -55,7 +55,7 @@ app.post('/api/login', express.json({ limit: '4kb' }), (req, res) => {
 // Da qui in poi serve una sessione valida
 app.use((req, res, next) => {
   const s = auth.sessionOf(req);
-  if (s) { req.user = s.username; return next(); }
+  if (s) { req.user = s.username; req.sessionHash = s.id_hash; return next(); }
   if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'sessione scaduta' });
   res.redirect('/login');
 });
@@ -63,6 +63,16 @@ app.post('/api/logout', (req, res) => { auth.logout(req); auth.audit(req.user, r
 app.use(express.static(path.join(__dirname, 'private'), { index: 'index.html' }));
 app.use('/api/import', express.json({ limit: '25mb' }));
 app.use(express.json({ limit: '200kb' }));
+
+// Profilo dell'utente connesso: cambio password con verifica di quella attuale
+app.get('/api/me', (req, res) => res.json({ username: req.user }));
+app.post('/api/account/password', (req, res) => {
+  const { current, next } = req.body || {};
+  const r = auth.changePassword(req.user, current, next, req.sessionHash);
+  if (r.error) return res.status(400).json({ error: r.error });
+  auth.audit(req.user, req.ip, 'password_change');
+  res.json({ ok: true });
+});
 
 const STATUSES = ['Da contattare', 'Contattato', 'In attesa risposta', 'Da richiamare', 'In trattativa', 'Interessato', 'Acquisito', 'Non interessato', 'Non pertinente'];
 const EDITABLE = ['status', 'priority', 'next_action', 'next_action_date', 'notes', 'email', 'phone', 'website', 'facebook', 'organizer', 'excluded', 'excluded_reason', 'endu_status', 'name', 'city', 'province', 'region', 'date', 'type'];

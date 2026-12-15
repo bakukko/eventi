@@ -2,7 +2,16 @@ const $ = s => document.querySelector(s);
 let META = null, ROWS = [], SORT = 'date', SEL = null, ACTIVE_KPI = null;
 
 const api = (u, o = {}) => fetch(u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'eventi', ...(o.headers || {}) } })
-  .then(r => { if (r.status === 401) { location.href = '/login'; throw new Error('401'); } if (!r.ok) throw new Error(r.status); return r.json(); });
+  .then(async r => {
+    if (r.status === 401) { location.href = '/login'; throw new Error('401'); }
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      const err = new Error(j.error || String(r.status));
+      err.status = r.status;
+      throw err;
+    }
+    return r.json();
+  });
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtD = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -190,3 +199,45 @@ loadMeta().then(load);
 $('#bCloseRun').onclick = () => dlgRun.close();
 $('#bCloseImp').onclick = () => dlgImport.close();
 $('#bLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/login'; };
+
+// Profilo: cambio password
+const dlgProfile = document.getElementById('dlgProfile');
+const fPwd = document.getElementById('fPwd');
+const pwdErr = document.getElementById('pwdErr');
+const bSavePwd = document.getElementById('bSavePwd');
+
+$('#bProfile').onclick = () => {
+  fPwd.reset();
+  pwdErr.textContent = '';
+  $('#pwdUser').textContent = '…';
+  dlgProfile.showModal();
+  $('#pwdCur').focus();
+  api('/api/me').then(j => { $('#pwdUser').textContent = j.username; })
+    .catch(e => { pwdErr.textContent = e.message || 'Impossibile leggere il profilo'; });
+};
+document.getElementById('bCloseProfile').onclick = () => dlgProfile.close();
+fPwd.addEventListener('input', () => { if (pwdErr.textContent) pwdErr.textContent = ''; });
+fPwd.addEventListener('submit', async e => {
+  e.preventDefault();
+  pwdErr.textContent = '';
+  const cur = $('#pwdCur').value;
+  const n1 = $('#pwdNew').value;
+  const n2 = $('#pwdRep').value;
+  if (!cur) { pwdErr.textContent = 'Inserisci la password attuale.'; $('#pwdCur').focus(); return; }
+  if (n1.length < 12) { pwdErr.textContent = 'La nuova password deve avere almeno 12 caratteri.'; $('#pwdNew').focus(); return; }
+  if (n1 !== n2) { pwdErr.textContent = 'Le due nuove password non coincidono.'; $('#pwdRep').focus(); return; }
+  if (n1 === cur) { pwdErr.textContent = 'La nuova password deve essere diversa da quella attuale.'; $('#pwdNew').focus(); return; }
+  bSavePwd.disabled = true;
+  const label = bSavePwd.textContent;
+  bSavePwd.textContent = 'Salvataggio…';
+  try {
+    await api('/api/account/password', { method: 'POST', body: JSON.stringify({ current: cur, next: n1 }) });
+    fPwd.reset();
+    dlgProfile.close();
+    toast('Password aggiornata');
+  } catch (ex) {
+    pwdErr.textContent = ex.message || 'Errore nel cambio password';
+  }
+  bSavePwd.disabled = false;
+  bSavePwd.textContent = label;
+});

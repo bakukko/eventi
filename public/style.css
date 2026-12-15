@@ -652,6 +652,33 @@ dialog p { margin: 10px 0; font-size: 13.5px; line-height: 1.5; }
   font-size: 13px;
 }
 
+.dlg-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.dlg-form input {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--control);
+  color: var(--ink);
+  padding: 0 11px;
+  font-size: 15px;
+  font-weight: 450;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.dlg-form input:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px var(--acc-ring);
+  background: var(--control-hover);
+}
+.dlg-hint { margin: 2px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+
 @keyframes dialog-in {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
   to { opacity: 1; transform: none; }

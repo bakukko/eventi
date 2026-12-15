@@ -38,6 +38,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"></path></svg>
         Esporta CSV
       </button>
+      <button class="btn icon-btn" id="bProfile" type="button" title="Profilo e password" aria-label="Profilo e password">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
+      </button>
       <button class="btn icon-btn" id="bLogout" type="button" title="Esci" aria-label="Esci">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 17l5-5-5-5"></path><path d="M15 12H4"></path></svg>
       </button>
@@ -128,6 +131,28 @@
     <button class="btn" id="bCloseImp" type="button">Chiudi</button>
     <button class="btn pri" id="bDoImport" type="button">Importa</button>
   </div>
+</dialog>
+
+<dialog id="dlgProfile">
+  <h3>Profilo</h3>
+  <p class="mute">Account: <strong id="pwdUser">—</strong></p>
+  <form id="fPwd" class="dlg-form" novalidate>
+    <label>Password attuale
+      <input id="pwdCur" type="password" autocomplete="current-password" required>
+    </label>
+    <label>Nuova password
+      <input id="pwdNew" type="password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <p class="dlg-hint">Almeno 12 caratteri. Dopo il cambio le altre sessioni aperte verranno chiuse.</p>
+    <label>Ripeti nuova password
+      <input id="pwdRep" type="password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <div class="err" id="pwdErr" role="alert" aria-live="polite"></div>
+    <div class="dlg-actions">
+      <button class="btn" id="bCloseProfile" type="button">Chiudi</button>
+      <button class="btn pri" id="bSavePwd" type="submit">Salva password</button>
+    </div>
+  </form>
 </dialog>
 
 <script src="/app.js"></script>
