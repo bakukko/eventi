@@ -8,6 +8,7 @@ const { db } = require('./lib/db');
 
 const auth = require('./lib/auth');
 const postino = require('./lib/postino');
+const { syncListById } = require('./lib/postino-sync');
 
 const app = express();
 app.disable('x-powered-by');
@@ -153,67 +154,15 @@ app.delete('/api/lists/:id/events/:eventId', (req, res) => {
   res.json({ ok: true, removed: Number(r.changes || 0), list: listById(list.id) });
 });
 
-function extractEmail(value) {
-  const matches = String(value || '').match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
-  return matches.map(e => e.toLowerCase()).find(e => e.length <= 254) || null;
-}
-
 // Crea/aggiorna la lista e i contatti corrispondenti sulla webapp Postino
 app.post('/api/lists/:id/postino', async (req, res) => {
   const list = listById(req.params.id);
   if (!list) return res.status(404).json({ error: 'Lista non trovata.' });
   if (!postino.configured()) return res.status(503).json({ error: 'Integrazione Postino non configurata.' });
-  const events = db.prepare(`SELECT e.id, e.name, e.organizer, e.email, e.phone, e.city, e.province, e.region,
-      e.discipline, e.type, e.date, e.date_2026, e.website, e.notes, e.description, e.distances, e.source_url, e.excluded
-    FROM list_events le JOIN events e ON e.id = le.event_id
-    WHERE le.list_id = ? ORDER BY e.name`).all(list.id);
-  const contacts = [];
-  let skippedNoEmail = 0, skippedExcluded = 0;
-  for (const ev of events) {
-    if (ev.excluded) { skippedExcluded++; continue; }
-    const email = extractEmail(ev.email);
-    if (!email) { skippedNoEmail++; continue; }
-    const date = ev.date_2026 || ev.date || '';
-    const description = String(ev.description || '').replace(/\s+/g, ' ').trim().slice(0, 500);
-    const notes = [
-      ev.name ? `Evento: ${ev.name}` : '',
-      date ? `Data evento: ${date}` : '',
-      ev.type ? `Tipo: ${ev.type}` : '',
-      ev.distances ? `Distanze: ${ev.distances}` : '',
-      ev.website ? `Sito: ${ev.website}` : '',
-      ev.source_url ? `Scheda: ${ev.source_url}` : '',
-      description ? `Descrizione: ${description}` : '',
-      ev.notes || '',
-    ].filter(Boolean).join('\n');
-    const custom = { fonte: 'Eventi non competitivi' };
-    if (ev.website) custom.sito = ev.website;
-    if (ev.province || ev.region) custom.provincia = ev.province || ev.region;
-    if (ev.type) custom.tag = ev.type;
-    contacts.push({
-      email,
-      // nome/cognome non sono presenti nei dati evento: fallback richiesto
-      firstName: 'Organizzatore',
-      lastName: ev.name || 'Evento',
-      company: ev.organizer || '',
-      event: ev.name || '',
-      city: ev.city || '',
-      phone: ev.phone || '',
-      sport: ev.discipline === 'ciclismo' ? 'CICLISMO' : ev.discipline === 'podismo' ? 'PODISMO' : '',
-      discipline: ev.type || '',
-      notes,
-      custom,
-    });
-  }
   try {
-    const summary = await postino.syncList({
-      name: list.name,
-      previousListId: list.postino_list_id || null,
-      contacts,
-    });
-    db.prepare("UPDATE contact_lists SET postino_list_id = ?, postino_synced_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
-      .run(summary.postinoListId, list.id);
+    const summary = await syncListById(list.id);
     auth.audit(req.user, req.ip, 'postino_sync', `${list.name}: +${summary.createdContacts} nuovi, ${summary.updatedExisting} aggiornati, +${summary.addedExisting} in lista`);
-    res.json({ ...summary, totalEvents: events.length, skippedNoEmail, skippedExcluded });
+    res.json(summary);
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });
     console.error('Postino sync:', e);

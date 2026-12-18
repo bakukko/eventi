@@ -7,6 +7,7 @@
 //   node admin.js logout-all          chiude tutte le sessioni aperte
 //   node admin.js list                elenca utenti e ultimi accessi
 //   node admin.js backup              copia del database in data/backup-AAAA-MM-GG.db (tiene 30 giorni)
+//   node admin.js postino [lista]     sincronizza su Postino le liste già inviate (o una lista per id/nome)
 require('dotenv').config({ path: require('node:path').join(__dirname, '.env') });
 const readline = require('node:readline');
 const { db } = require('./lib/db');
@@ -68,6 +69,25 @@ function show2fa(u, secret) {
       db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
       for (const f of fs.readdirSync(dir)) if (/^backup-\d{4}-\d{2}-\d{2}\.db$/.test(f) && Date.now() - fs.statSync(path.join(dir, f)).mtimeMs > 30 * 864e5) fs.unlinkSync(path.join(dir, f));
       console.log('Backup:', file);
+    } else if (cmd === 'postino') {
+      const { syncListById } = require('./lib/postino-sync');
+      const arg = String(process.argv[3] || '').trim();
+      let lists;
+      if (arg) {
+        lists = db.prepare('SELECT id, name FROM contact_lists WHERE id = ? OR lower(name) = lower(?)').all(/^\d+$/.test(arg) ? +arg : -1, arg);
+      } else {
+        lists = db.prepare('SELECT id, name FROM contact_lists WHERE postino_list_id IS NOT NULL ORDER BY name').all();
+      }
+      if (!lists.length) { console.log('Nessuna lista da sincronizzare con Postino.'); return; }
+      for (const l of lists) {
+        try {
+          const r = await syncListById(l.id);
+          console.log(`Postino "${l.name}": ${r.createdContacts} nuovi, ${r.updatedExisting} aggiornati, ${r.addedExisting} aggiunti, ${r.alreadyInList} già in lista, ${r.skippedNoEmail} senza email${r.failures.length ? `, ${r.failures.length} errori` : ''}`);
+        } catch (e) {
+          console.error(`Postino "${l.name}": errore - ${e.message}`);
+          process.exitCode = 1;
+        }
+      }
     } else if (cmd === 'list') {
       for (const u of db.prepare('SELECT username, created_at, locked_until FROM users').all()) {
         const last = db.prepare("SELECT at, ip FROM audit WHERE username = ? AND action = 'login' ORDER BY id DESC LIMIT 1").get(u.username);
