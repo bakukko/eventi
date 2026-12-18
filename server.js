@@ -7,6 +7,7 @@ const express = require('express');
 const { db } = require('./lib/db');
 
 const auth = require('./lib/auth');
+const postino = require('./lib/postino');
 
 const app = express();
 app.disable('x-powered-by');
@@ -84,15 +85,15 @@ function validateListName(v) {
   return { name };
 }
 function listById(id) {
-  return db.prepare(`SELECT l.id, l.name, l.created_at, l.updated_at,
+  return db.prepare(`SELECT l.id, l.name, l.postino_list_id, l.postino_synced_at, l.created_at, l.updated_at,
       (SELECT count(*) FROM list_events le WHERE le.list_id = l.id) n
     FROM contact_lists l WHERE l.id = ?`).get(id);
 }
 app.get('/api/lists', (req, res) => {
-  const lists = db.prepare(`SELECT l.id, l.name, l.created_at, l.updated_at,
+  const lists = db.prepare(`SELECT l.id, l.name, l.postino_list_id, l.postino_synced_at, l.created_at, l.updated_at,
       (SELECT count(*) FROM list_events le WHERE le.list_id = l.id) n
     FROM contact_lists l ORDER BY l.name COLLATE NOCASE`).all();
-  res.json({ lists });
+  res.json({ lists, postinoConfigured: postino.configured() });
 });
 app.post('/api/lists', (req, res) => {
   const v = validateListName(req.body?.name);
@@ -150,6 +151,64 @@ app.delete('/api/lists/:id/events/:eventId', (req, res) => {
   const r = db.prepare('DELETE FROM list_events WHERE list_id = ? AND event_id = ?').run(list.id, +req.params.eventId);
   if (r.changes) auth.audit(req.user, req.ip, 'list_remove', `${list.name}: ${req.params.eventId}`);
   res.json({ ok: true, removed: Number(r.changes || 0), list: listById(list.id) });
+});
+
+function extractEmail(value) {
+  const matches = String(value || '').match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
+  return matches.map(e => e.toLowerCase()).find(e => e.length <= 254) || null;
+}
+
+// Crea/aggiorna la lista e i contatti corrispondenti sulla webapp Postino
+app.post('/api/lists/:id/postino', async (req, res) => {
+  const list = listById(req.params.id);
+  if (!list) return res.status(404).json({ error: 'Lista non trovata.' });
+  if (!postino.configured()) return res.status(503).json({ error: 'Integrazione Postino non configurata.' });
+  const events = db.prepare(`SELECT e.id, e.name, e.organizer, e.email, e.phone, e.city, e.province, e.region,
+      e.discipline, e.type, e.date, e.date_2026, e.website, e.notes, e.excluded
+    FROM list_events le JOIN events e ON e.id = le.event_id
+    WHERE le.list_id = ? ORDER BY e.name`).all(list.id);
+  const contacts = [];
+  let skippedNoEmail = 0, skippedExcluded = 0;
+  for (const ev of events) {
+    if (ev.excluded) { skippedExcluded++; continue; }
+    const email = extractEmail(ev.email);
+    if (!email) { skippedNoEmail++; continue; }
+    const date = ev.date_2026 || ev.date || '';
+    const notes = [
+      date ? `Data evento: ${date}` : '',
+      ev.website ? `Sito: ${ev.website}` : '',
+      ev.notes || '',
+    ].filter(Boolean).join('\n');
+    const custom = { fonte: 'Eventi non competitivi' };
+    if (ev.website) custom.sito = ev.website;
+    if (ev.province || ev.region) custom.provincia = ev.province || ev.region;
+    contacts.push({
+      email,
+      company: ev.organizer || '',
+      event: ev.name || '',
+      city: ev.city || '',
+      phone: ev.phone || '',
+      sport: ev.discipline === 'ciclismo' ? 'CICLISMO' : ev.discipline === 'podismo' ? 'PODISMO' : '',
+      discipline: ev.type || '',
+      notes,
+      custom,
+    });
+  }
+  try {
+    const summary = await postino.syncList({
+      name: list.name,
+      previousListId: list.postino_list_id || null,
+      contacts,
+    });
+    db.prepare("UPDATE contact_lists SET postino_list_id = ?, postino_synced_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
+      .run(summary.postinoListId, list.id);
+    auth.audit(req.user, req.ip, 'postino_sync', `${list.name}: +${summary.createdContacts} nuovi, +${summary.addedExisting} esistenti`);
+    res.json({ ...summary, totalEvents: events.length, skippedNoEmail, skippedExcluded });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error('Postino sync:', e);
+    res.status(502).json({ error: 'Errore durante la sincronizzazione con Postino.' });
+  }
 });
 
 const STATUSES = ['Da contattare', 'Contattato', 'In attesa risposta', 'Da richiamare', 'In trattativa', 'Interessato', 'Acquisito', 'Non interessato', 'Non pertinente'];

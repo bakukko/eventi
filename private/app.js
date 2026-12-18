@@ -6,7 +6,7 @@ if ('serviceWorker' in navigator) {
 
 const $ = s => document.querySelector(s);
 let META = null, ROWS = [], SORT = 'date', SEL = null, ACTIVE_KPI = null;
-let LISTS = [], SELECTED = new Set(), EDITING_LIST = null, SELECTS_READY = false;
+let LISTS = [], SELECTED = new Set(), EDITING_LIST = null, SELECTS_READY = false, POSTINO_READY = false;
 
 const api = (u, o = {}) => fetch(u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'eventi', ...(o.headers || {}) } })
   .then(async r => {
@@ -31,12 +31,12 @@ const ICON = {
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>',
 };
 
-function toast(t) {
+function toast(t, ms = 2400) {
   const e = $('#toast');
   e.textContent = t;
   e.classList.add('show');
   clearTimeout(e._t);
-  e._t = setTimeout(() => e.classList.remove('show'), 2400);
+  e._t = setTimeout(() => e.classList.remove('show'), ms);
 }
 
 const enduTag = s => s === 'su ENDU' ? '<span class="tag t-si">già su ENDU</span>'
@@ -311,17 +311,19 @@ function renderListsDialog() {
   const body = $('#listsBody');
   if (!LISTS.length) { body.innerHTML = '<p class="mute lists-empty">Nessuna lista ancora creata. Usa "Nuova lista" per iniziare.</p>'; return; }
   body.innerHTML = LISTS.map(l => `<div class="list-row" data-id="${l.id}">
-    <span class="list-name">${esc(l.name)}</span>
+    <span class="list-name">${esc(l.name)}${l.postino_list_id ? ` <span class="tag t-si list-postino" title="Sincronizzata con Postino${l.postino_synced_at ? ' · ' + esc(l.postino_synced_at) : ''}">Postino</span>` : ''}</span>
     <span class="list-count" title="Eventi nella lista">${l.n}</span>
     <button class="btn" type="button" data-act="filter">Filtra</button>
+    ${POSTINO_READY ? `<button class="btn" type="button" data-act="postino" title="Crea o aggiorna questa lista nella webapp Postino">${l.postino_list_id ? 'Aggiorna Postino' : 'Crea in Postino'}</button>` : ''}
     <button class="btn" type="button" data-act="rename">Rinomina</button>
     <button class="btn" type="button" data-act="delete">Elimina</button>
   </div>`).join('');
 }
 
 async function loadLists() {
-  const { lists } = await api('/api/lists');
+  const { lists, postinoConfigured } = await api('/api/lists');
   LISTS = lists;
+  POSTINO_READY = !!postinoConfigured;
   renderListSelects();
   renderListsDialog();
 }
@@ -418,6 +420,27 @@ document.getElementById('listsBody').addEventListener('click', async e => {
       toast('Lista eliminata');
       await Promise.all([loadLists(), load()]);
     } catch (ex) { toast(ex.message || 'Errore'); }
+  } else if (btn.dataset.act === 'postino') {
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Invio…';
+    try {
+      const r = await api(`/api/lists/${id}/postino`, { method: 'POST' });
+      const parts = [];
+      if (r.createdList) parts.push('lista creata');
+      parts.push(`${r.createdContacts} nuovi contatti`);
+      if (r.addedExisting) parts.push(`${r.addedExisting} aggiunti alla lista`);
+      if (r.alreadyInList) parts.push(`${r.alreadyInList} già presenti`);
+      if (r.skippedNoEmail) parts.push(`${r.skippedNoEmail} senza email`);
+      if (r.skippedExcluded) parts.push(`${r.skippedExcluded} esclusi`);
+      if (r.failures?.length) parts.push(`${r.failures.length} errori`);
+      toast(`Postino: ${parts.join(', ')}`, 6000);
+      await loadLists();
+    } catch (ex) {
+      toast(`Postino: ${ex.message || 'errore'}`, 5000);
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
   }
 });
 

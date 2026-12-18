@@ -43,6 +43,16 @@ docker exec -it eventi-dashboard node admin.js add mauro
 Poi Nginx (`deploy/nginx-eventi.conf` + `deploy/eventi-proxy.conf`), certificato con certbot,
 fail2ban (`deploy/fail2ban-eventi.conf` + `deploy/eventi-authlog.service`) e cron (`deploy/cron-eventi`: aggiornamento settimanale + backup giornaliero).
 
+### Integrazione con Postino
+
+In **Liste contatti → Crea in Postino** una lista viene creata (o aggiornata) sulla webapp Postino
+insieme ai contatti degli eventi che hanno un'email. I contatti già presenti in Postino non vengono
+sovrascritti: vengono solo aggiunti alla lista.
+
+Per abilitarla il container `eventi-dashboard` deve stare sulla rete Docker `postino_default` (vedi
+`docker-compose.yml`) e in `.env` vanno impostate `POSTINO_URL=http://postino-app-1:3000` e
+`POSTINO_PASSWORD` (la password di accesso alla webapp Postino, usata solo lato server).
+
 ## Sviluppo (OVH)
 
 ```bash

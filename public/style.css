@@ -646,6 +646,7 @@ aside p { margin: 8px 0; font-size: 13px; line-height: 1.5; }
   font-variant-numeric: tabular-nums;
 }
 .list-row .btn { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.list-postino { margin-left: 4px; vertical-align: middle; }
 .list-row .btn[data-act="delete"] { color: var(--red); }
 .lists-empty { margin: 14px 0 0; }
 .panel-lists .opt { margin: 6px 0; font-size: 13px; }
