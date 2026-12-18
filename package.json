@@ -10,7 +10,8 @@
     "scrape": "node --no-warnings scrape.js --all",
     "scrape:fci": "node --no-warnings scrape.js --fci",
     "scrape:endu": "node --no-warnings scrape.js --endu",
-    "scrape:enrich": "node --no-warnings scrape.js --enrich"
+    "scrape:enrich": "node --no-warnings scrape.js --enrich",
+    "icons": "node scripts/generate-icons.js"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

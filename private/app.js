@@ -1,6 +1,12 @@
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}
+
 const $ = s => document.querySelector(s);
 let META = null, ROWS = [], SORT = 'date', SEL = null, ACTIVE_KPI = null;
-let LISTS = [], SELECTED = new Set(), EDITING_LIST = null;
+let LISTS = [], SELECTED = new Set(), EDITING_LIST = null, SELECTS_READY = false;
 
 const api = (u, o = {}) => fetch(u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'eventi', ...(o.headers || {}) } })
   .then(async r => {
@@ -59,11 +65,11 @@ async function loadMeta() {
     $('#fEndu').value = f.endu || ''; $('#fCont').value = f.contacts || ''; $('#fStatus').value = f.status || ''; $('#fDue').checked = !!f.due;
     load();
   });
-  if (!META._selectsReady) {
+  if (!SELECTS_READY) {
     $('#fStatus').innerHTML += META.statuses.map(s => `<option>${esc(s)}</option>`).join('');
     $('#fReg').innerHTML += META.regions.map(r => `<option value="${esc(r.region)}">${esc(r.region)} (${r.n})</option>`).join('');
     $('#fMonth').innerHTML += ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'].map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
-    META._selectsReady = true;
+    SELECTS_READY = true;
   }
 }
 
