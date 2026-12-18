@@ -429,6 +429,7 @@ document.getElementById('listsBody').addEventListener('click', async e => {
       const parts = [];
       if (r.createdList) parts.push('lista creata');
       parts.push(`${r.createdContacts} nuovi contatti`);
+      if (r.updatedExisting) parts.push(`${r.updatedExisting} aggiornati`);
       if (r.addedExisting) parts.push(`${r.addedExisting} aggiunti alla lista`);
       if (r.alreadyInList) parts.push(`${r.alreadyInList} già presenti`);
       if (r.skippedNoEmail) parts.push(`${r.skippedNoEmail} senza email`);

@@ -164,7 +164,7 @@ app.post('/api/lists/:id/postino', async (req, res) => {
   if (!list) return res.status(404).json({ error: 'Lista non trovata.' });
   if (!postino.configured()) return res.status(503).json({ error: 'Integrazione Postino non configurata.' });
   const events = db.prepare(`SELECT e.id, e.name, e.organizer, e.email, e.phone, e.city, e.province, e.region,
-      e.discipline, e.type, e.date, e.date_2026, e.website, e.notes, e.excluded
+      e.discipline, e.type, e.date, e.date_2026, e.website, e.notes, e.description, e.distances, e.source_url, e.excluded
     FROM list_events le JOIN events e ON e.id = le.event_id
     WHERE le.list_id = ? ORDER BY e.name`).all(list.id);
   const contacts = [];
@@ -174,16 +174,26 @@ app.post('/api/lists/:id/postino', async (req, res) => {
     const email = extractEmail(ev.email);
     if (!email) { skippedNoEmail++; continue; }
     const date = ev.date_2026 || ev.date || '';
+    const description = String(ev.description || '').replace(/\s+/g, ' ').trim().slice(0, 500);
     const notes = [
+      ev.name ? `Evento: ${ev.name}` : '',
       date ? `Data evento: ${date}` : '',
+      ev.type ? `Tipo: ${ev.type}` : '',
+      ev.distances ? `Distanze: ${ev.distances}` : '',
       ev.website ? `Sito: ${ev.website}` : '',
+      ev.source_url ? `Scheda: ${ev.source_url}` : '',
+      description ? `Descrizione: ${description}` : '',
       ev.notes || '',
     ].filter(Boolean).join('\n');
     const custom = { fonte: 'Eventi non competitivi' };
     if (ev.website) custom.sito = ev.website;
     if (ev.province || ev.region) custom.provincia = ev.province || ev.region;
+    if (ev.type) custom.tag = ev.type;
     contacts.push({
       email,
+      // nome/cognome non sono presenti nei dati evento: fallback richiesto
+      firstName: 'Organizzatore',
+      lastName: ev.name || 'Evento',
       company: ev.organizer || '',
       event: ev.name || '',
       city: ev.city || '',
@@ -202,7 +212,7 @@ app.post('/api/lists/:id/postino', async (req, res) => {
     });
     db.prepare("UPDATE contact_lists SET postino_list_id = ?, postino_synced_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
       .run(summary.postinoListId, list.id);
-    auth.audit(req.user, req.ip, 'postino_sync', `${list.name}: +${summary.createdContacts} nuovi, +${summary.addedExisting} esistenti`);
+    auth.audit(req.user, req.ip, 'postino_sync', `${list.name}: +${summary.createdContacts} nuovi, ${summary.updatedExisting} aggiornati, +${summary.addedExisting} in lista`);
     res.json({ ...summary, totalEvents: events.length, skippedNoEmail, skippedExcluded });
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });
