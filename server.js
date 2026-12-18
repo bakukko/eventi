@@ -74,6 +74,83 @@ app.post('/api/account/password', (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Liste di contatti ----------
+const cleanListName = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+function validateListName(v) {
+  const name = cleanListName(v);
+  if (name.length < 1) return { error: 'Il nome della lista è obbligatorio.' };
+  if (name.length > 80) return { error: 'Il nome della lista può avere al massimo 80 caratteri.' };
+  return { name };
+}
+function listById(id) {
+  return db.prepare(`SELECT l.id, l.name, l.created_at, l.updated_at,
+      (SELECT count(*) FROM list_events le WHERE le.list_id = l.id) n
+    FROM contact_lists l WHERE l.id = ?`).get(id);
+}
+app.get('/api/lists', (req, res) => {
+  const lists = db.prepare(`SELECT l.id, l.name, l.created_at, l.updated_at,
+      (SELECT count(*) FROM list_events le WHERE le.list_id = l.id) n
+    FROM contact_lists l ORDER BY l.name COLLATE NOCASE`).all();
+  res.json({ lists });
+});
+app.post('/api/lists', (req, res) => {
+  const v = validateListName(req.body?.name);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const r = db.prepare('INSERT INTO contact_lists (name) VALUES (?)').run(v.name);
+    const list = listById(r.lastInsertRowid);
+    auth.audit(req.user, req.ip, 'list_create', v.name);
+    res.status(201).json(list);
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e.message))) return res.status(400).json({ error: 'Esiste già una lista con questo nome.' });
+    throw e;
+  }
+});
+app.patch('/api/lists/:id', (req, res) => {
+  const cur = listById(req.params.id);
+  if (!cur) return res.status(404).json({ error: 'Lista non trovata.' });
+  const v = validateListName(req.body?.name);
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    db.prepare("UPDATE contact_lists SET name = ?, updated_at = datetime('now') WHERE id = ?").run(v.name, cur.id);
+    auth.audit(req.user, req.ip, 'list_rename', `${cur.name} -> ${v.name}`);
+    res.json(listById(cur.id));
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e.message))) return res.status(400).json({ error: 'Esiste già una lista con questo nome.' });
+    throw e;
+  }
+});
+app.delete('/api/lists/:id', (req, res) => {
+  const cur = listById(req.params.id);
+  if (!cur) return res.status(404).json({ error: 'Lista non trovata.' });
+  db.prepare('DELETE FROM contact_lists WHERE id = ?').run(cur.id);
+  auth.audit(req.user, req.ip, 'list_delete', cur.name);
+  res.json({ ok: true });
+});
+app.post('/api/lists/:id/events', (req, res) => {
+  const list = listById(req.params.id);
+  if (!list) return res.status(404).json({ error: 'Lista non trovata.' });
+  const raw = Array.isArray(req.body?.eventIds) ? req.body.eventIds : [];
+  const ids = [...new Set(raw.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 5000);
+  if (!ids.length) return res.status(400).json({ error: 'Nessun evento selezionato.' });
+  const ins = db.prepare('INSERT OR IGNORE INTO list_events (list_id, event_id) SELECT ?, id FROM events WHERE id = ?');
+  let added = 0;
+  db.exec('BEGIN');
+  try {
+    for (const id of ids) added += Number(ins.run(list.id, id).changes || 0);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  if (added) auth.audit(req.user, req.ip, 'list_add', `${list.name}: ${added}`);
+  res.json({ ok: true, added, list: listById(list.id) });
+});
+app.delete('/api/lists/:id/events/:eventId', (req, res) => {
+  const list = listById(req.params.id);
+  if (!list) return res.status(404).json({ error: 'Lista non trovata.' });
+  const r = db.prepare('DELETE FROM list_events WHERE list_id = ? AND event_id = ?').run(list.id, +req.params.eventId);
+  if (r.changes) auth.audit(req.user, req.ip, 'list_remove', `${list.name}: ${req.params.eventId}`);
+  res.json({ ok: true, removed: Number(r.changes || 0), list: listById(list.id) });
+});
+
 const STATUSES = ['Da contattare', 'Contattato', 'In attesa risposta', 'Da richiamare', 'In trattativa', 'Interessato', 'Acquisito', 'Non interessato', 'Non pertinente'];
 const EDITABLE = ['status', 'priority', 'next_action', 'next_action_date', 'notes', 'email', 'phone', 'website', 'facebook', 'organizer', 'excluded', 'excluded_reason', 'endu_status', 'name', 'city', 'province', 'region', 'date', 'type'];
 
@@ -90,6 +167,11 @@ function where(q) {
   if (q.contacts === 'any') w.push("(email <> '' OR phone <> '')");
   if (q.contacts === 'none') w.push("coalesce(email,'') = '' AND coalesce(phone,'') = ''");
   if (q.due === '1') w.push("next_action_date IS NOT NULL AND next_action_date <> '' AND next_action_date <= date('now')");
+  if (q.list === 'none') w.push('id NOT IN (SELECT event_id FROM list_events)');
+  else if (q.list && /^\d+$/.test(String(q.list))) {
+    w.push('id IN (SELECT event_id FROM list_events WHERE list_id = ?)');
+    p.push(+q.list);
+  }
   return { sql: w.length ? 'WHERE ' + w.join(' AND ') : '', p };
 }
 const SORTS = { date: 'coalesce(date_2026, date)', name: 'name', city: 'city', status: 'status', next: "coalesce(nullif(next_action_date,''),'9999')", updated: 'updated_at DESC' };
@@ -98,7 +180,8 @@ app.get('/api/events', (req, res) => {
   const { sql, p } = where(req.query);
   const sort = SORTS[req.query.sort] || SORTS.date;
   const rows = db.prepare(`SELECT id, name, discipline, type, date, date_2026, city, province, region, organizer, email, phone, website, facebook,
-    endu_status, endu_url, status, priority, next_action, next_action_date, excluded, excluded_reason, source
+    endu_status, endu_url, status, priority, next_action, next_action_date, excluded, excluded_reason, source,
+    (SELECT group_concat(cl.name, ' · ') FROM list_events le JOIN contact_lists cl ON cl.id = le.list_id WHERE le.event_id = events.id) AS list_names
     FROM events ${sql} ORDER BY ${sort}, name LIMIT 5000`).all(...p);
   const total = db.prepare(`SELECT count(*) n FROM events ${sql}`).get(...p).n;
   res.json({ total, rows });
@@ -108,6 +191,8 @@ app.get('/api/events/:id', (req, res) => {
   const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
   if (!ev) return res.status(404).json({ error: 'non trovato' });
   ev.activities = db.prepare('SELECT * FROM activities WHERE event_id = ? ORDER BY date DESC, id DESC').all(ev.id);
+  ev.lists = db.prepare(`SELECT cl.id, cl.name FROM contact_lists cl
+    JOIN list_events le ON le.list_id = cl.id WHERE le.event_id = ? ORDER BY cl.name COLLATE NOCASE`).all(ev.id);
   res.json(ev);
 });
 

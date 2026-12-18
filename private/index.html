@@ -38,6 +38,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"></path></svg>
         Esporta CSV
       </button>
+      <button class="btn" id="bLists" type="button" title="Gestisci le liste di contatti">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle></svg>
+        Liste contatti
+      </button>
       <button class="btn icon-btn" id="bProfile" type="button" title="Profilo e password" aria-label="Profilo e password">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
       </button>
@@ -76,6 +80,10 @@
       <option value="email">Con email</option>
       <option value="none">Senza contatti</option>
     </select>
+    <select id="fList" aria-label="Lista di contatti">
+      <option value="">Tutte le liste</option>
+      <option value="none">Senza lista</option>
+    </select>
     <label class="chip"><input type="checkbox" id="fDue"> Azioni scadute</label>
     <label class="chip"><input type="checkbox" id="fExcl"> Mostra esclusi</label>
     <span class="count" id="count"></span>
@@ -86,6 +94,7 @@
       <table>
         <thead>
           <tr>
+            <th class="check-col"><input type="checkbox" id="selAll" aria-label="Seleziona tutti gli eventi visibili"></th>
             <th data-s="date" aria-sort="ascending">Data edizione</th>
             <th data-s="name">Evento</th>
             <th data-s="city">Località</th>
@@ -101,6 +110,14 @@
     </div>
   </section>
 </main>
+
+<div class="selbar" id="selbar" role="region" aria-label="Azioni sugli eventi selezionati">
+  <span class="sel-count" id="selCount">0 selezionati</span>
+  <select id="selList" aria-label="Lista di destinazione"></select>
+  <button class="btn pri" id="bAddToList" type="button">Aggiungi alla lista</button>
+  <button class="btn" id="bSelNewList" type="button">Nuova lista</button>
+  <button class="btn ghost" id="bSelClear" type="button">Deseleziona</button>
+</div>
 
 <div class="scrim" id="scrim"></div>
 <aside id="panel" aria-label="Dettaglio evento"></aside>
@@ -131,6 +148,31 @@
     <button class="btn" id="bCloseImp" type="button">Chiudi</button>
     <button class="btn pri" id="bDoImport" type="button">Importa</button>
   </div>
+</dialog>
+
+<dialog id="dlgLists">
+  <h3>Liste di contatti</h3>
+  <p class="mute">Raggruppa gli eventi in liste per organizzare i contatti. Seleziona gli eventi dalla tabella per aggiungerli in blocco, oppure usa <em>Filtra</em> per lavorare su una lista.</p>
+  <div id="listsBody"></div>
+  <div class="dlg-actions">
+    <button class="btn" id="bCloseLists" type="button">Chiudi</button>
+    <button class="btn pri" id="bNewListFromDlg" type="button">Nuova lista</button>
+  </div>
+</dialog>
+
+<dialog id="dlgNewList">
+  <h3 id="newListTitle">Nuova lista</h3>
+  <form id="fNewList" class="dlg-form" novalidate>
+    <label>Nome della lista
+      <input id="newListName" maxlength="80" autocomplete="off" placeholder="Es. Campagna primavera" required>
+    </label>
+    <p class="dlg-hint" id="newListHint"></p>
+    <div class="err" id="newListErr" role="alert" aria-live="polite"></div>
+    <div class="dlg-actions">
+      <button class="btn" id="bCancelNewList" type="button">Annulla</button>
+      <button class="btn pri" id="bNewListSubmit" type="submit">Crea</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="dlgProfile">

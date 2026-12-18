@@ -1,5 +1,6 @@
 const $ = s => document.querySelector(s);
 let META = null, ROWS = [], SORT = 'date', SEL = null, ACTIVE_KPI = null;
+let LISTS = [], SELECTED = new Set(), EDITING_LIST = null;
 
 const api = (u, o = {}) => fetch(u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'eventi', ...(o.headers || {}) } })
   .then(async r => {
@@ -68,7 +69,7 @@ async function loadMeta() {
 
 function params() {
   const p = new URLSearchParams({ q: $('#fQ').value, discipline: $('#fDisc').value, region: $('#fReg').value, month: $('#fMonth').value,
-    endu: $('#fEndu').value, status: $('#fStatus').value, contacts: $('#fCont').value, sort: SORT });
+    endu: $('#fEndu').value, status: $('#fStatus').value, contacts: $('#fCont').value, list: $('#fList').value, sort: SORT });
   if ($('#fDue').checked) p.set('due', '1');
   if ($('#fExcl').checked) p.set('excluded', '1');
   for (const [k, v] of [...p]) if (!v) p.delete(k);
@@ -82,12 +83,14 @@ async function load() {
   updateSortUI();
   const t = today();
   if (!rows.length) {
-    $('#tb').innerHTML = '<tr><td class="empty" colspan="8">Nessun evento corrisponde ai filtri selezionati.</td></tr>';
+    $('#tb').innerHTML = '<tr><td class="empty" colspan="9">Nessun evento corrisponde ai filtri selezionati.</td></tr>';
+    updateSelUI();
     return;
   }
-  $('#tb').innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === SEL ? 'sel' : ''}">
+  $('#tb').innerHTML = rows.map(r => `<tr data-id="${r.id}" class="${r.id === SEL ? 'sel' : ''}${SELECTED.has(r.id) ? ' marked' : ''}">
+    <td class="check-col"><input type="checkbox" class="row-check" data-id="${r.id}" aria-label="Seleziona ${esc(r.name)}" ${SELECTED.has(r.id) ? 'checked' : ''}></td>
     <td><div class="date-main">${fmtD(r.date_2026 || r.date)}</div>${r.date_2026 && r.date !== r.date_2026 ? `<small class="date-next">prossima: ${fmtD(r.date)}</small>` : ''}</td>
-    <td class="name">${esc(r.name)}${r.organizer ? `<br><small>${esc(r.organizer)}</small>` : ''}${r.excluded ? `<br><small>escluso: ${esc(r.excluded_reason)}</small>` : ''}</td>
+    <td class="name">${esc(r.name)}${r.organizer ? `<br><small>${esc(r.organizer)}</small>` : ''}${r.excluded ? `<br><small>escluso: ${esc(r.excluded_reason)}</small>` : ''}${r.list_names ? `<br><small class="list-note">Liste: ${esc(r.list_names)}</small>` : ''}</td>
     <td>${esc(r.city)}${r.province ? ` (${esc(r.province)})` : ''}<br><small>${esc(r.region)}</small></td>
     <td><span class="tag ${r.discipline === 'ciclismo' ? 't-cic' : 't-pod'}">${esc(r.discipline)}</span><br><small>${esc(r.type)}</small></td>
     <td class="ico">${r.email ? `<a href="mailto:${esc(r.email.split(',')[0])}" title="${esc(r.email)}" aria-label="Email: ${esc(r.email)}">${ICON.mail}</a>` : ''}${r.phone ? `<a href="tel:${esc(r.phone.split(',')[0])}" title="${esc(r.phone)}" aria-label="Telefono: ${esc(r.phone)}">${ICON.phone}</a>` : ''}${r.website ? `<a href="${esc(r.website)}" target="_blank" rel="noopener" title="${esc(r.website)}" aria-label="Sito web">${ICON.globe}</a>` : ''}${r.facebook ? `<a href="${esc(r.facebook)}" target="_blank" rel="noopener" title="Facebook" aria-label="Facebook">f</a>` : ''}</td>
@@ -95,18 +98,29 @@ async function load() {
     <td><select data-f="status" aria-label="Stato trattativa">${META.statuses.map(s => `<option ${s === r.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td>
     <td>${r.next_action_date ? `<span class="${r.next_action_date <= t ? 'due' : 'date-main'}">${fmtD(r.next_action_date)}</span><br>` : ''}<small>${esc(r.next_action)}</small></td>
   </tr>`).join('');
+  updateSelUI();
 }
 
 $('#tb').addEventListener('change', async e => {
+  if (e.target.classList.contains('row-check')) {
+    const id = +e.target.dataset.id;
+    if (e.target.checked) SELECTED.add(id); else SELECTED.delete(id);
+    updateSelUI();
+    return;
+  }
   if (e.target.dataset.f !== 'status') return;
   const id = e.target.closest('tr').dataset.id;
   await api('/api/events/' + id, { method: 'PATCH', body: JSON.stringify({ status: e.target.value }) });
   toast('Stato aggiornato'); loadMeta();
 });
+$('#selAll').addEventListener('change', e => {
+  for (const r of ROWS) { if (e.target.checked) SELECTED.add(r.id); else SELECTED.delete(r.id); }
+  updateSelUI();
+});
 $('#tb').addEventListener('click', e => { const td = e.target.closest('td.name'); if (td) openPanel(+td.parentElement.dataset.id); });
 document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { SORT = th.dataset.s; load(); });
 let deb; ['#fQ'].forEach(s => $(s).addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(load, 250); }));
-['#fDisc', '#fReg', '#fMonth', '#fEndu', '#fStatus', '#fCont', '#fDue', '#fExcl'].forEach(s => $(s).addEventListener('change', load));
+['#fDisc', '#fReg', '#fMonth', '#fEndu', '#fStatus', '#fCont', '#fList', '#fDue', '#fExcl'].forEach(s => $(s).addEventListener('change', load));
 
 function closePanel() {
   $('#panel').classList.remove('open');
@@ -151,6 +165,11 @@ async function openPanel(id) {
       <div class="grid2">${f('organizer', 'Organizzatore')}${f('email', 'Email')}${f('phone', 'Telefono')}${f('website', 'Sito')}${f('facebook', 'Facebook')}</div>
       <p class="mute">Fonte contatti: ${esc(ev.contacts_source) || '—'}</p>
     </section>
+    <section><h3>Liste contatti</h3>
+      ${LISTS.length
+        ? `<div class="panel-lists">${LISTS.map(l => `<label class="opt"><input type="checkbox" data-list="${l.id}" ${ev.lists.some(x => x.id === l.id) ? 'checked' : ''}> ${esc(l.name)} <span class="mute">(${l.n})</span></label>`).join('')}</div>`
+        : '<p class="mute">Nessuna lista creata. Creane una da <strong>Liste contatti</strong> o selezionando eventi in tabella.</p>'}
+    </section>
     <section><h3>ENDU</h3>
       <div class="grid2"><label>Stato su ENDU<select data-k="endu_status">${['da verificare', 'non su ENDU', 'forse', 'su ENDU'].map(s => `<option ${s === ev.endu_status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
       <p>${ev.endu_name ? `Corrispondenza trovata: <a href="${esc(ev.endu_url)}" target="_blank" rel="noopener">${esc(ev.endu_name)}</a> (punteggio ${ev.endu_score})` : '<span class="mute">Nessuna corrispondenza su ENDU.</span>'}</p>
@@ -176,6 +195,14 @@ async function openPanel(id) {
     toast('Contatto registrato'); openPanel(id); load(); loadMeta();
   };
   $('#panel').querySelectorAll('[data-del]').forEach(a => a.onclick = async e => { e.preventDefault(); await api('/api/activities/' + a.dataset.del, { method: 'DELETE' }); openPanel(id); });
+  $('#panel').querySelectorAll('[data-list]').forEach(el => el.addEventListener('change', async () => {
+    const lid = +el.dataset.list;
+    try {
+      if (el.checked) await api(`/api/lists/${lid}/events`, { method: 'POST', body: JSON.stringify({ eventIds: [id] }) });
+      else await api(`/api/lists/${lid}/events/${id}`, { method: 'DELETE' });
+      toast('Liste aggiornate'); await Promise.all([loadLists(), load()]);
+    } catch (ex) { el.checked = !el.checked; toast(ex.message || 'Errore'); }
+  }));
 }
 
 $('#bCsv').onclick = () => location.href = '/api/export.csv?' + params();
@@ -195,6 +222,7 @@ $('#bDoImport').onclick = async () => {
 };
 
 loadMeta().then(load);
+loadLists().catch(() => {});
 
 $('#bCloseRun').onclick = () => dlgRun.close();
 $('#bCloseImp').onclick = () => dlgImport.close();
@@ -241,3 +269,158 @@ fPwd.addEventListener('submit', async e => {
   bSavePwd.disabled = false;
   bSavePwd.textContent = label;
 });
+
+// ---------- Liste di contatti ----------
+function updateSelUI() {
+  const boxes = [...document.querySelectorAll('.row-check')];
+  boxes.forEach(b => {
+    const on = SELECTED.has(+b.dataset.id);
+    b.checked = on;
+    b.closest('tr').classList.toggle('marked', on);
+  });
+  const all = boxes.length && boxes.every(b => b.checked);
+  const some = boxes.some(b => b.checked);
+  const sa = $('#selAll');
+  sa.checked = !!all;
+  sa.indeterminate = !all && some;
+  const n = SELECTED.size;
+  $('#selCount').textContent = `${n} selett${n === 1 ? 'o' : 'i'}`;
+  $('#selbar').classList.toggle('show', n > 0);
+}
+
+function renderListSelects() {
+  const f = $('#fList');
+  const cur = f.value;
+  f.innerHTML = '<option value="">Tutte le liste</option><option value="none">Senza lista</option>' +
+    LISTS.map(l => `<option value="${l.id}">${esc(l.name)} (${l.n})</option>`).join('');
+  f.value = [...f.options].some(o => o.value === cur) ? cur : '';
+  const s = $('#selList');
+  const curS = s.value;
+  s.innerHTML = '<option value="">Scegli una lista…</option>' +
+    LISTS.map(l => `<option value="${l.id}">${esc(l.name)} (${l.n})</option>`).join('');
+  s.value = curS && [...s.options].some(o => o.value === curS) ? curS : '';
+}
+
+function renderListsDialog() {
+  const body = $('#listsBody');
+  if (!LISTS.length) { body.innerHTML = '<p class="mute lists-empty">Nessuna lista ancora creata. Usa "Nuova lista" per iniziare.</p>'; return; }
+  body.innerHTML = LISTS.map(l => `<div class="list-row" data-id="${l.id}">
+    <span class="list-name">${esc(l.name)}</span>
+    <span class="list-count" title="Eventi nella lista">${l.n}</span>
+    <button class="btn" type="button" data-act="filter">Filtra</button>
+    <button class="btn" type="button" data-act="rename">Rinomina</button>
+    <button class="btn" type="button" data-act="delete">Elimina</button>
+  </div>`).join('');
+}
+
+async function loadLists() {
+  const { lists } = await api('/api/lists');
+  LISTS = lists;
+  renderListSelects();
+  renderListsDialog();
+}
+
+async function addSelectedToList(listId) {
+  const ids = [...SELECTED];
+  if (!ids.length) return;
+  const list = LISTS.find(l => l.id === listId);
+  const r = await api(`/api/lists/${listId}/events`, { method: 'POST', body: JSON.stringify({ eventIds: ids }) });
+  if (r.added === 0) toast(`Gli eventi selezionati erano già in "${list ? list.name : 'lista'}"`);
+  else toast(`${r.added} event${r.added === 1 ? 'o aggiunto' : 'i aggiunti'} a "${list ? list.name : 'lista'}"`);
+  SELECTED.clear();
+  updateSelUI();
+  await Promise.all([loadLists(), load()]);
+}
+
+function openNewList(list) {
+  EDITING_LIST = list ? list.id : null;
+  $('#newListTitle').textContent = list ? 'Rinomina lista' : 'Nuova lista';
+  $('#bNewListSubmit').textContent = list ? 'Salva' : 'Crea';
+  $('#newListName').value = list ? list.name : '';
+  $('#newListErr').textContent = '';
+  $('#newListHint').textContent = list ? '' : (SELECTED.size
+    ? `La lista verrà creata e ${SELECTED.size} event${SELECTED.size === 1 ? 'o' : 'i'} selezionat${SELECTED.size === 1 ? 'o' : 'i'} vi verranno aggiunti subito.`
+    : 'Potrai aggiungere eventi selezionandoli dalla tabella.');
+  $('#dlgNewList').showModal();
+  $('#newListName').focus();
+  $('#newListName').select();
+}
+
+$('#bLists').onclick = async () => {
+  try { await loadLists(); } catch (e) { toast(e.message || 'Errore nel caricamento liste'); }
+  $('#dlgLists').showModal();
+};
+document.getElementById('bCloseLists').onclick = () => $('#dlgLists').close();
+document.getElementById('bNewListFromDlg').onclick = () => openNewList(null);
+document.getElementById('bCancelNewList').onclick = () => $('#dlgNewList').close();
+document.getElementById('fNewList').addEventListener('input', () => { if ($('#newListErr').textContent) $('#newListErr').textContent = ''; });
+
+document.getElementById('fNewList').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('#newListErr');
+  err.textContent = '';
+  const name = $('#newListName').value.replace(/\s+/g, ' ').trim();
+  if (!name) { err.textContent = 'Inserisci un nome per la lista.'; $('#newListName').focus(); return; }
+  if (name.length > 80) { err.textContent = 'Il nome può avere al massimo 80 caratteri.'; return; }
+  const btn = $('#bNewListSubmit');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Salvataggio…';
+  const pending = SELECTED.size;
+  const wasEditing = !!EDITING_LIST;
+  try {
+    const saved = wasEditing
+      ? await api('/api/lists/' + EDITING_LIST, { method: 'PATCH', body: JSON.stringify({ name }) })
+      : await api('/api/lists', { method: 'POST', body: JSON.stringify({ name }) });
+    $('#dlgNewList').close();
+    if (wasEditing) {
+      toast('Lista rinominata');
+      await Promise.all([loadLists(), load()]);
+    } else {
+      await loadLists();
+      if (pending) {
+        await addSelectedToList(saved.id);
+        toast(`Lista "${saved.name}" creata con ${pending} event${pending === 1 ? 'o' : 'i'}`);
+      } else {
+        toast(`Lista "${saved.name}" creata`);
+      }
+    }
+  } catch (ex) {
+    err.textContent = ex.message || 'Errore';
+  }
+  btn.disabled = false;
+  btn.textContent = label;
+});
+
+document.getElementById('listsBody').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = +btn.closest('.list-row').dataset.id;
+  const list = LISTS.find(l => l.id === id);
+  if (!list) return;
+  if (btn.dataset.act === 'filter') {
+    $('#fList').value = String(id);
+    $('#dlgLists').close();
+    load();
+  } else if (btn.dataset.act === 'rename') {
+    openNewList(list);
+  } else if (btn.dataset.act === 'delete') {
+    if (!confirm(`Eliminare la lista "${list.name}"? Gli eventi non verranno eliminati.`)) return;
+    try {
+      await api('/api/lists/' + id, { method: 'DELETE' });
+      if ($('#fList').value === String(id)) $('#fList').value = '';
+      toast('Lista eliminata');
+      await Promise.all([loadLists(), load()]);
+    } catch (ex) { toast(ex.message || 'Errore'); }
+  }
+});
+
+$('#bAddToList').onclick = async () => {
+  if (!LISTS.length) { openNewList(null); return; }
+  const v = $('#selList').value;
+  if (!v) { toast('Scegli una lista di destinazione'); $('#selList').focus(); return; }
+  try { await addSelectedToList(+v); }
+  catch (ex) { toast(ex.message || 'Errore'); }
+};
+$('#bSelNewList').onclick = () => openNewList(null);
+$('#bSelClear').onclick = () => { SELECTED.clear(); updateSelUI(); };
