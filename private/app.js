@@ -128,6 +128,15 @@ document.querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { SORT 
 let deb; ['#fQ'].forEach(s => $(s).addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(load, 250); }));
 ['#fDisc', '#fReg', '#fMonth', '#fEndu', '#fStatus', '#fCont', '#fList', '#fDue', '#fExcl'].forEach(s => $(s).addEventListener('change', load));
 
+$('#bResetFilters').onclick = () => {
+  for (const id of ['#fQ', '#fDisc', '#fReg', '#fMonth', '#fEndu', '#fStatus', '#fCont', '#fList']) $(id).value = '';
+  $('#fDue').checked = false;
+  $('#fExcl').checked = false;
+  ACTIVE_KPI = null;
+  document.querySelectorAll('.kpi.active').forEach(el => el.classList.remove('active'));
+  load();
+};
+
 function closePanel() {
   $('#panel').classList.remove('open');
   $('#scrim').classList.remove('show');
